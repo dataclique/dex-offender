@@ -38,6 +38,7 @@ pub mod hack37_impersonator_two;
 pub mod hack38_unique_nft;
 pub mod hack39_forger;
 pub mod hack40_not_optimistic_portal;
+pub mod verify;
 
 #[cfg(test)]
 mod tests {
