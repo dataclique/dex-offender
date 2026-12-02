@@ -1,8 +1,14 @@
 //! Ethernaut 26 — DoubleEntryPoint.
 //!
-//! Goal: Register a Forta detection bot for your offender account that blocks a
-//! legacy-token sweep from `CryptoVault` while preserving a positive vault
-//! balance of `DoubleEntryPoint` tokens.
+//! Goal: register a Forta detection bot for your offender account that
+//! raises an alert when `CryptoVault` sweeps the legacy token — the
+//! sweep must revert while the vault keeps a positive balance of
+//! `DoubleEntryPoint` tokens.
+//!
+//! The level spans four contracts, and all of them resolve from the
+//! target: `target.contracts(provider)` returns the `DoubleEntryPoint`
+//! token, the `CryptoVault`, the legacy `LegacyToken` and the `Forta`
+//! registry (the token's ABI exposes the other three).
 //!
 //! https://github.com/OpenZeppelin/ethernaut/blob/d05643a/contracts/src/levels/DoubleEntryPoint.sol
 
@@ -21,8 +27,14 @@ impl ctf::Exploit for Exploit {
         target: &Self::Target,
         offender: &Actor,
     ) -> eyre::Result<()> {
+        let contracts = target.contracts(offender.provider()).await?;
+
+        println!("DoubleEntryPoint: {}", contracts.double_entry_point);
+        println!("CryptoVault:      {}", contracts.crypto_vault);
+        println!("LegacyToken:      {}", contracts.legacy_token);
+        println!("Forta:            {}", contracts.forta);
+
         // TODO: exploit the level
-        let _ = (target, offender);
         Ok(())
     }
 }
