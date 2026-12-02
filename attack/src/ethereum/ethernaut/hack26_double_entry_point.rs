@@ -5,10 +5,9 @@
 //! sweep must revert while the vault keeps a positive balance of
 //! `DoubleEntryPoint` tokens.
 //!
-//! The target holds exactly what the upstream factory hands the
-//! player: the `DoubleEntryPoint` instance. The `CryptoVault`, the
-//! `Forta` registry and the legacy token are all exposed by the
-//! instance's public getters.
+//! The target holds the `DoubleEntryPoint` instance; the
+//! `CryptoVault`, the `Forta` registry and the legacy token hang off
+//! its public getters.
 //!
 //! https://github.com/OpenZeppelin/ethernaut/blob/d05643a/contracts/src/levels/DoubleEntryPoint.sol
 

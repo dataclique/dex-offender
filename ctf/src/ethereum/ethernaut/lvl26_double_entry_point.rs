@@ -36,9 +36,7 @@ sol!(
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Target {
-    /// The `DoubleEntryPoint` token — the level entry contract the
-    /// upstream factory hands the player. The vault, Forta and legacy
-    /// token hang off its public getters.
+    /// The `DoubleEntryPoint` token — the level entry contract.
     pub double_entry_point: Address,
 }
 
