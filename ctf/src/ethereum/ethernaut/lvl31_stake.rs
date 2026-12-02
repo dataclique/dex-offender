@@ -6,7 +6,7 @@
 //!
 //! https://github.com/OpenZeppelin/ethernaut/blob/d05643a/contracts/src/levels/Stake.sol
 
-use crate::{Level, Roles};
+use crate::{Level, Roles, roles::ProviderT};
 use alloy::{primitives::Address, primitives::U256, providers::Provider, sol};
 use async_trait::async_trait;
 
@@ -25,6 +25,29 @@ sol!(
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Target {
     pub address: Address,
+}
+
+/// The two contracts the level spans, resolved from the deployed
+/// `Stake` instance.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Contracts {
+    /// The `Stake` staking contract — the level entry.
+    pub stake: Address,
+    /// The `WETH` token `StakeWETH` pulls deposits from.
+    pub weth: Address,
+}
+
+impl Target {
+    /// Resolve the level contracts from the instance: `Stake` keeps a
+    /// public `WETH` getter.
+    pub async fn contracts(
+        &self,
+        provider: &std::sync::Arc<ProviderT>,
+    ) -> eyre::Result<Contracts> {
+        let contract = Stake::new(self.address, provider.clone());
+        let weth = contract.WETH().call().await?;
+        Ok(Contracts { stake: self.address, weth })
+    }
 }
 
 #[async_trait]
