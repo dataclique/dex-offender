@@ -6,7 +6,7 @@
 //!
 //! https://github.com/OpenZeppelin/ethernaut/blob/d05643a/contracts/src/levels/BetHouse.sol
 
-use crate::{Level, Roles, roles::ProviderT};
+use crate::{Level, Roles};
 use alloy::{primitives::Address, primitives::U256, sol};
 use async_trait::async_trait;
 
@@ -30,42 +30,8 @@ sol!(
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Target {
-    pub address: Address,
-}
-
-/// The four contracts the level spans, resolved from the deployed
-/// `BetHouse` instance.
-#[derive(Debug, Clone, PartialEq)]
-pub struct Contracts {
     /// The `BetHouse` game contract — the level entry.
     pub bet_house: Address,
-    /// The `Pool` escrow that bets pay into.
-    pub pool: Address,
-    /// The wrapped `PoolToken` the pool awards.
-    pub wrapped_token: Address,
-    /// The deposit `PoolToken` the offender receives at setup.
-    pub deposit_token: Address,
-}
-
-impl Target {
-    /// Resolve the level contracts from the instance: `BetHouse` keeps
-    /// a public `pool` getter, and `Pool` exposes both tokens.
-    pub async fn contracts(
-        &self,
-        provider: &std::sync::Arc<ProviderT>,
-    ) -> eyre::Result<Contracts> {
-        let contract = BetHouse::new(self.address, provider.clone());
-        let pool = contract.pool().call().await?;
-        let pool_contract = Pool::new(pool, provider.clone());
-        let wrapped_token = pool_contract.wrappedToken().call().await?;
-        let deposit_token = pool_contract.depositToken().call().await?;
-        Ok(Contracts {
-            bet_house: self.address,
-            pool,
-            wrapped_token,
-            deposit_token,
-        })
-    }
 }
 
 #[async_trait]
@@ -76,8 +42,7 @@ impl Level for Target {
 
     fn from_file() -> eyre::Result<Self> {
         let ctfs = crate::CTFs::from_file()?;
-        let address = ctfs.ethereum.ethernaut.level34.address;
-        Ok(Target { address })
+        Ok(ctfs.ethereum.ethernaut.level34)
     }
 
     async fn set_up(roles: &Roles) -> eyre::Result<Self> {
@@ -126,12 +91,12 @@ impl Level for Target {
             .await?;
 
         println!("Deployed the BetHouse at {}", contract.address());
-        Ok(Target { address: *contract.address() })
+        Ok(Target { bet_house: *contract.address() })
     }
 
     async fn check(&self, roles: &Roles) -> eyre::Result<bool> {
         let provider = roles.provider();
-        let contract = BetHouse::new(self.address, provider.clone());
+        let contract = BetHouse::new(self.bet_house, provider.clone());
 
         let is_bettor =
             contract.isBettor(roles.offender.address()).call().await?;

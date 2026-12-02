@@ -4,8 +4,8 @@
 //! balance. Your offender account must be recorded in `Stakers` but have zero
 //! `UserStake`.
 //!
-//! The target holds exactly what the upstream factory hands the player: the
-//! `Stake` instance. The `WETH` token is exposed by `Stake`'s public getter.
+//! The target holds the `Stake` instance; the `WETH` token is exposed
+//! by `Stake`'s public getter.
 //!
 //! https://github.com/OpenZeppelin/ethernaut/blob/d05643a/contracts/src/levels/Stake.sol
 //!
