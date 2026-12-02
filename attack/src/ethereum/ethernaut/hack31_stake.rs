@@ -4,9 +4,8 @@
 //! balance. Your offender account must be recorded in `Stakers` but have zero
 //! `UserStake`.
 //!
-//! The level spans two contracts; both resolve from the target:
-//! `target.contracts(provider)` returns the `Stake` contract and the
-//! `WETH` token (exposed by `Stake`'s public getter).
+//! The target holds the `Stake` instance; the `WETH` token is exposed
+//! by `Stake`'s public getter.
 //!
 //! https://github.com/OpenZeppelin/ethernaut/blob/d05643a/contracts/src/levels/Stake.sol
 //!
@@ -27,11 +26,8 @@ impl ctf::Exploit for Exploit {
         target: &Self::Target,
         offender: &ctf::Actor,
     ) -> eyre::Result<()> {
-        let contracts = target.contracts(offender.provider()).await?;
-        println!("Stake: {}", contracts.stake);
-        println!("WETH:  {}", contracts.weth);
-
         // TODO: exploit the level.
+        let _ = (target, offender);
         Ok(())
     }
 }
