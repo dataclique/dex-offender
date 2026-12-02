@@ -6,7 +6,7 @@
 //!
 //! https://github.com/OpenZeppelin/ethernaut/blob/d05643a/contracts/src/levels/DoubleEntryPoint.sol
 
-use crate::{Level, Roles, to_ether};
+use crate::{Level, Roles, roles::ProviderT, to_ether};
 use alloy::{primitives::Address, primitives::U256, sol};
 use async_trait::async_trait;
 
@@ -37,6 +37,41 @@ sol!(
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Target {
     pub address: Address,
+}
+
+/// The four contracts the level spans, resolved from the deployed
+/// `DoubleEntryPoint` instance.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Contracts {
+    /// The `DoubleEntryPoint` token — the level entry contract.
+    pub double_entry_point: Address,
+    /// The `CryptoVault` holding the underlying and legacy tokens.
+    pub crypto_vault: Address,
+    /// The legacy `LegacyToken` whose sweep must revert.
+    pub legacy_token: Address,
+    /// The `Forta` registry that must run the player's detection bot.
+    pub forta: Address,
+}
+
+impl Target {
+    /// Resolve every level contract from the instance: the token keeps
+    /// `cryptoVault()`, `forta()` and `delegatedFrom()` on its ABI, so
+    /// the whole level hangs off `Target::address`.
+    pub async fn contracts(
+        &self,
+        provider: &std::sync::Arc<ProviderT>,
+    ) -> eyre::Result<Contracts> {
+        let token = DoubleEntryPoint::new(self.address, provider.clone());
+        let crypto_vault = token.cryptoVault().call().await?;
+        let forta = token.forta().call().await?;
+        let legacy_token = token.delegatedFrom().call().await?;
+        Ok(Contracts {
+            double_entry_point: self.address,
+            crypto_vault,
+            legacy_token,
+            forta,
+        })
+    }
 }
 
 #[async_trait]
@@ -97,13 +132,13 @@ impl Level for Target {
 
     async fn check(&self, roles: &Roles) -> eyre::Result<bool> {
         let provider = roles.provider();
-        let contract = DoubleEntryPoint::new(self.address, provider.clone());
+        let contracts = self.contracts(provider).await?;
+        let token = DoubleEntryPoint::new(self.address, provider.clone());
 
         // Mirror validateInstance: solved when the player set a Forta
         // detection bot and sweeping the legacy token still reverts
         // (raised alert) while the vault keeps its balance.
-        let forta_addr = contract.forta().call().await?;
-        let forta = Forta::new(forta_addr, provider.clone());
+        let forta = Forta::new(contracts.forta, provider.clone());
         let bot =
             forta.usersDetectionBots(roles.offender.address()).call().await?;
         if bot == Address::ZERO {
@@ -112,16 +147,14 @@ impl Level for Target {
 
         // Try sweeping the legacy (delegated-from) token: the alert raised by
         // the player's bot must make the sweep revert.
-        let legacy = contract.delegatedFrom().call().await?;
-        let vault_addr = contract.cryptoVault().call().await?;
-        let vault = CryptoVault::new(vault_addr, provider.clone());
+        let vault = CryptoVault::new(contracts.crypto_vault, provider.clone());
         let sweep = vault
-            .sweepToken(legacy)
+            .sweepToken(contracts.legacy_token)
             .from(roles.offender.address())
             .send()
             .await;
         let reverted = sweep.is_err();
-        let balance = contract.balanceOf(vault_addr).call().await?;
+        let balance = token.balanceOf(contracts.crypto_vault).call().await?;
         Ok(reverted && balance > U256::ZERO)
     }
 }
