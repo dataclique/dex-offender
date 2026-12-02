@@ -4,10 +4,9 @@
 //! contracts. Your offender account receives five deposit tokens at setup;
 //! `isBettor(offender)` must become true.
 //!
-//! The level spans four contracts; all of them resolve from the
-//! target: `target.contracts(provider)` returns the `BetHouse`, the
-//! `Pool`, and the wrapped and deposit `PoolToken`s (exposed by the
-//! public getters on `BetHouse` and `Pool`).
+//! The target holds exactly what the upstream factory hands the player: the
+//! `BetHouse` instance. The `Pool` and both tokens are exposed by the public
+//! getters on `BetHouse` and `Pool`.
 //!
 //! https://github.com/OpenZeppelin/ethernaut/blob/d05643a/contracts/src/levels/BetHouse.sol
 
@@ -25,13 +24,8 @@ impl ctf::Exploit for Exploit {
         target: &Self::Target,
         offender: &ctf::Actor,
     ) -> eyre::Result<()> {
-        let contracts = target.contracts(offender.provider()).await?;
-        println!("BetHouse:     {}", contracts.bet_house);
-        println!("Pool:         {}", contracts.pool);
-        println!("wrappedToken: {}", contracts.wrapped_token);
-        println!("depositToken: {}", contracts.deposit_token);
-
         // TODO: exploit the level.
+        let _ = (target, offender);
         Ok(())
     }
 }
