@@ -6,13 +6,15 @@
 //! secret values `init_explorer` accepts and initializing both
 //! explorers is the exploit.
 //!
-//! Sources (readable source fragment upstream):
-//! https://github.com/Ackee-Blockchain/Solana-Auditors-Bootcamp/tree/bc0d25cce79b482599a2dde37c3fb112e17e9d0d/Capture-the-Flag/level-2/src-fragment
-//! https://github.com/Ackee-Blockchain/Solana-Auditors-Bootcamp/blob/bc0d25cce79b482599a2dde37c3fb112e17e9d0d/Capture-the-Flag/level-2/target/idl/level_2.json
-//! https://github.com/Ackee-Blockchain/Solana-Auditors-Bootcamp/blob/bc0d25cce79b482599a2dde37c3fb112e17e9d0d/Capture-the-Flag/level-2/tests/exploit.ts
-//! https://github.com/Ackee-Blockchain/Solana-Auditors-Bootcamp/tree/bc0d25cce79b482599a2dde37c3fb112e17e9d0d/Capture-the-Flag/HINTS/level-2
-//! (HINTS are the upstream's progressive spoilers — open only if you
-//! want them.)
+//! The upstream `src-fragment` is partial disclosure, NOT the compiled
+//! source: it declares a different program id than the deployed one and
+//! stubs `reveal_secret` ("Nothing to see here") with no checks. The
+//! deployed `.so` and the IDL are the ground truth; read the fragment
+//! for the game rules and state layout only.
+//!
+//! Level directory (src-fragment, IDL, tests, HINTS/ — progressive
+//! spoilers):
+//! https://github.com/Ackee-Blockchain/Solana-Auditors-Bootcamp/tree/bc0d25cce79b482599a2dde37c3fb112e17e9d0d/Capture-the-Flag/level-2
 
 pub struct Exploit;
 
