@@ -105,9 +105,6 @@ impl Level for Target {
         let registry = WalletRegistry::new(self.address, provider.clone());
         let token = DamnValuableToken::new(self.token, provider.clone());
 
-        println!(
-            "Checking that all wallets were drained to the recovery account..."
-        );
         // Upstream success: one player transaction, every beneficiary has a
         // registered wallet and lost beneficiary status, and the recovery
         // account owns the entire distributed amount.
