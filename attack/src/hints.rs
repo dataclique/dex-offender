@@ -264,10 +264,16 @@ pub fn print_for(path: &str) {
     }
 }
 
+/// Terminal column to wrap rendered text at. The banner blocks stay
+/// well under this; paragraphs and long URLs need the room.
+const WRAP_WIDTH: usize = 78;
+
 /// Render embedded markdown for the terminal: links become
 /// `label (url)` (or a bare url), emphasis/code markers are stripped,
 /// heading markers flattened and `&nbsp;` dropped. Bullet and numbered
-/// lists keep their plain-text shape.
+/// lists keep their plain-text shape, and every line is word-wrapped
+/// to [`WRAP_WIDTH`] columns with continuations aligned under the
+/// list marker.
 pub fn render_markdown(input: &str) -> String {
     let mut rendered = String::new();
     for line in input.lines() {
@@ -280,10 +286,65 @@ pub fn render_markdown(input: &str) -> String {
         inline = inline.replace("**", "");
         inline = inline.replace('`', "");
         let flattened = inline.trim_start_matches('#').trim_start();
-        rendered.push_str(flattened.trim_end());
-        rendered.push('\n');
+        for wrapped in wrap(flattened.trim_end()) {
+            rendered.push_str(&wrapped);
+            rendered.push('\n');
+        }
     }
     rendered.trim().to_string()
+}
+
+/// Greedy word wrap to [`WRAP_WIDTH`] columns. Continuation lines of a
+/// list item align under its text; words longer than the width are
+/// isolated on their own overflowing line rather than split.
+fn wrap(line: &str) -> Vec<String> {
+    if line.chars().count() <= WRAP_WIDTH {
+        return vec![line.to_string()];
+    }
+
+    let marker_len = list_marker_len(line);
+    let mut lines = Vec::new();
+    let mut current = String::new();
+    let mut continuation = false;
+
+    for word in line.split(' ').filter(|word| !word.is_empty()) {
+        let fits = current.is_empty()
+            || current.chars().count() + 1 + word.chars().count() <= WRAP_WIDTH;
+        if !fits {
+            lines.push(std::mem::take(&mut current));
+            continuation = true;
+        }
+        if current.is_empty() {
+            if continuation {
+                for _ in 0..marker_len {
+                    current.push(' ');
+                }
+            }
+        } else {
+            current.push(' ');
+        }
+        current.push_str(word);
+    }
+    if !current.is_empty() {
+        lines.push(current);
+    }
+    lines
+}
+
+/// Length of a leading list marker (`* `, `- `, `3. `) on `line`.
+fn list_marker_len(line: &str) -> usize {
+    let bytes = line.as_bytes();
+    if bytes.len() >= 2
+        && (bytes[0] == b'*' || bytes[0] == b'-')
+        && bytes[1] == b' '
+    {
+        return 2;
+    }
+    let digits = line.chars().take_while(|c| c.is_ascii_digit()).count();
+    if digits > 0 && line[digits..].starts_with(". ") {
+        return digits + 2;
+    }
+    0
 }
 
 /// Convert `[label](url)` to `label (url)`; keep bare urls as-is.
@@ -349,6 +410,30 @@ mod tests {
         assert!(rendered.starts_with("Congratulations\n\n* keep going"));
         assert!(!rendered.contains("##"));
         assert!(!rendered.contains("&nbsp;"));
+    }
+
+    #[test]
+    fn long_paragraphs_wrap_to_terminal_width() {
+        let paragraph = "word ".repeat(40).trim_end().to_string();
+        let rendered = render_markdown(&paragraph);
+        assert_eq!(rendered.lines().count(), 3);
+        for line in rendered.lines() {
+            assert!(
+                line.chars().count() <= WRAP_WIDTH,
+                "line exceeds the wrap width: {line}"
+            );
+        }
+        assert_eq!(rendered.replace('\n', " "), paragraph);
+    }
+
+    #[test]
+    fn wrapped_list_items_align_under_the_marker() {
+        let item = format!("* {}", "item ".repeat(30).trim_end());
+        let rendered = render_markdown(&item);
+        let mut lines = rendered.lines();
+        assert!(lines.next().expect("first line").starts_with("* item"));
+        let second = lines.next().expect("second line");
+        assert!(second.starts_with("  item"));
     }
 
     #[test]
