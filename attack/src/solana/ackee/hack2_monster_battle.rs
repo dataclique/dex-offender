@@ -18,8 +18,17 @@
 //! https://github.com/Ackee-Blockchain/Solana-Auditors-Bootcamp/tree/bc0d25c/Capture-the-Flag/level-2
 
 use ctf::solana::ackee::level_2::*;
-use solana_sdk::instruction::{AccountMeta, Instruction};
-use solana_sdk::pubkey::Pubkey;
+
+// Standard building blocks for the attack: raw instruction dispatch
+// (AccountMeta + Instruction), PDA derivation (Pubkey), and the Anchor
+// selector convention sha256("global:<name>")[..8] as the first 8
+// instruction bytes. The allow keeps the scaffold quiet until the
+// attack code uses them.
+#[allow(unused_imports)]
+use solana_sdk::{
+    instruction::{AccountMeta, Instruction},
+    pubkey::Pubkey,
+};
 
 pub struct Exploit;
 
@@ -32,21 +41,8 @@ pub async fn attack(
     // `target.explorer2` their PDAs. Discovering the secret values
     // `init_explorer` accepts is part of this exploit.
 
-    // Building blocks for raw instruction dispatch against the program:
-    // the target carries the program id and both explorer PDAs, PDA
-    // seeds derive with Pubkey::find_program_address, and Anchor
-    // instruction selectors are sha256("global:<name>")[..8] passed as
-    // the first 8 instruction bytes.
-    let _ = (
-        target.program_id,
-        target.explorer1,
-        target.explorer2,
-        [AccountMeta::new(target.explorer1, false)],
-        Instruction::new_with_bytes(target.program_id, &[], vec![]),
-        Pubkey::find_program_address(&[], &target.program_id),
-    );
-
     // TODO: exploit the level
+    let _ = target;
     let _ = offender;
     Ok(())
 }
