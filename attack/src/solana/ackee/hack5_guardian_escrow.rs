@@ -10,8 +10,17 @@
 //! https://github.com/Ackee-Blockchain/Solana-Auditors-Bootcamp/tree/bc0d25c/Capture-the-Flag/level-5
 
 use ctf::solana::ackee::level_5::*;
-use solana_sdk::instruction::{AccountMeta, Instruction};
-use solana_sdk::pubkey::Pubkey;
+
+// Standard building blocks for the attack: raw instruction dispatch
+// (AccountMeta + Instruction), PDA derivation (Pubkey), and the Anchor
+// selector convention sha256("global:<name>")[..8] as the first 8
+// instruction bytes. The allow keeps the scaffold quiet until the
+// attack code uses them.
+#[allow(unused_imports)]
+use solana_sdk::{
+    instruction::{AccountMeta, Instruction},
+    pubkey::Pubkey,
+};
 
 pub struct Exploit;
 
@@ -25,21 +34,8 @@ pub async fn attack(
     // secret, save it as plain text in .solana/answers/ackee-level-5.txt
     // — the runner submits it to the program.
 
-    // Building blocks for raw instruction dispatch against the program:
-    // the target carries the program id, the escrow PDA, its token
-    // account, the mint, the verification program and the funded
-    // sender.
-    let _ = (
-        target.program_id,
-        target.escrow,
-        target.escrow_token,
-        target.mint,
-        [AccountMeta::new(target.escrow, false)],
-        Instruction::new_with_bytes(target.program_id, &[], vec![]),
-        Pubkey::find_program_address(&[], &target.program_id),
-    );
-
     // TODO: exploit the level
+    let _ = target;
     let _ = offender;
     Ok(())
 }
