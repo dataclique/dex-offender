@@ -13,11 +13,12 @@
 //! Upstream (commit bc0d25c; HINTS/ spoilers sit one directory up):
 //! https://github.com/Ackee-Blockchain/Solana-Auditors-Bootcamp/tree/bc0d25c/Capture-the-Flag/level-3
 
+use anchor_client::{Client, Cluster};
 use ctf::solana::ackee::level_3::*;
 
-// Standard building blocks for the attack: raw instruction dispatch
-// (AccountMeta + Instruction), PDA derivation (Pubkey), and the Anchor
-// selector convention sha256("global:<name>")[..8] as the first 8
+// This level re-exports no anchor-gen types (only level 1 does), so
+// instructions go out as raw dispatch: AccountMeta lists with the
+// Anchor selector sha256("global:<name>")[..8] as the first 8
 // instruction bytes. The allow keeps the scaffold quiet until the
 // attack code uses them.
 #[allow(unused_imports)]
@@ -40,8 +41,11 @@ pub async fn attack(
     // .solana/answers/ackee-level-3.txt — the runner submits it to the
     // program.
 
+    // Typed program handle — the pattern from the solved level 1.
+    let client = Client::new(Cluster::Localnet, offender.keypair.clone());
+    let program = client.program(target.program_id)?;
+
     // TODO: exploit the level
-    let _ = target;
-    let _ = offender;
+    let _ = program;
     Ok(())
 }
