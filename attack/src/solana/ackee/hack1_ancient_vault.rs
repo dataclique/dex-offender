@@ -1,4 +1,4 @@
-//! Ackee Bootcamp 1 — Ancient Vault.
+//! Ackee 1 — Ancient Vault.
 //!
 //! Goal: Make the program create its `ancient_vault` account — the vault
 //! PDA (seed `ancient_vault`) existing on chain is the solved state.
@@ -10,12 +10,12 @@
 //! Upstream starter (`tests/exploit.ts`): a freshly funded keypair —
 //! that is the offender identity here — and the vault PDA derivation.
 //!
-//! Level directory (IDL, tests, HINTS/ — progressive spoilers):
-//! https://github.com/Ackee-Blockchain/Solana-Auditors-Bootcamp/tree/bc0d25cce79b482599a2dde37c3fb112e17e9d0d/Capture-the-Flag/level-1
+//! Level sources (pinned checkout in this repo):
+//! lib/solana-auditors-bootcamp/Capture-the-Flag/level-1
+//! Upstream (commit bc0d25c; HINTS/ spoilers sit one directory up):
+//! https://github.com/Ackee-Blockchain/Solana-Auditors-Bootcamp/tree/bc0d25c/Capture-the-Flag/level-1
 
-use anchor_client::{
-    Client, Cluster, anchor_lang::solana_program::system_program,
-};
+use anchor_client::{Client, Cluster};
 use ctf::solana::ackee::level_1::*;
 
 pub struct Exploit;
@@ -26,7 +26,8 @@ pub async fn attack(
 ) -> eyre::Result<()> {
     // Starter context from the upstream exploit harness:
     // offender is the funded fresh keypair; the vault PDA is
-    let ancient_vault = target.vault_pda();
+    let vault = target.vault_pda();
+    println!("Vault: {vault}");
 
     // Typed program handle — the sol! equivalent for Anchor programs.
     // Level 1's types (instruction args, account structs) are re-exported
@@ -34,16 +35,7 @@ pub async fn attack(
     let client = Client::new(Cluster::Localnet, offender.keypair.clone());
     let program = client.program(target.program_id)?;
 
-    program
-        .request()
-        .accounts(accounts::AccessVault {
-            system_program: system_program::ID,
-            explorer: offender.pubkey(),
-            ancient_vault,
-        })
-        .args(instruction::AccessVault { _pin: 0 })
-        .send()
-        .await?;
-
+    // TODO: exploit the level
+    let _ = program;
     Ok(())
 }
