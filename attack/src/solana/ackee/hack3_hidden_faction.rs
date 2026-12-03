@@ -38,7 +38,7 @@ pub async fn attack(
         target.program_id,
         target.faction,
         target.mint,
-        target.faction_authority,
+        &target.faction_authority,
         [AccountMeta::new(target.faction, false)],
         Instruction::new_with_bytes(target.program_id, &[], vec![]),
         Pubkey::find_program_address(&[], &target.program_id),
