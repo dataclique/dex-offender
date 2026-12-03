@@ -8,14 +8,19 @@
 //! The upstream `src-fragment` declares the same program id as the
 //! deployed program (unlike level 2), so it reads as the real source.
 //!
-//! Level directory (src-fragment, IDL, tests, HINTS/ — progressive
-//! spoilers):
-//! https://github.com/Ackee-Blockchain/Solana-Auditors-Bootcamp/tree/bc0d25cce79b482599a2dde37c3fb112e17e9d0d/Capture-the-Flag/level-3
+//! Level sources (pinned checkout in this repo):
+//! lib/solana-auditors-bootcamp/Capture-the-Flag/level-3
+//! Upstream (commit bc0d25c; HINTS/ spoilers sit one directory up):
+//! https://github.com/Ackee-Blockchain/Solana-Auditors-Bootcamp/tree/bc0d25c/Capture-the-Flag/level-3
+
+use ctf::solana::ackee::level_3::*;
+use solana_sdk::instruction::{AccountMeta, Instruction};
+use solana_sdk::pubkey::Pubkey;
 
 pub struct Exploit;
 
 pub async fn attack(
-    target: &ctf::solana::ackee::level_3::Target,
+    target: &Target,
     offender: &ctf::solana::SolActor,
 ) -> eyre::Result<()> {
     // Persistent setup context: the faction and its mint are
@@ -26,7 +31,20 @@ pub async fn attack(
     // .solana/answers/ackee-level-3.txt — the runner submits it to the
     // program.
 
+    // Building blocks for raw instruction dispatch against the program:
+    // the target carries the program id, the faction PDA, the mint and
+    // the faction authority keypair.
+    let _ = (
+        target.program_id,
+        target.faction,
+        target.mint,
+        target.faction_authority,
+        [AccountMeta::new(target.faction, false)],
+        Instruction::new_with_bytes(target.program_id, &[], vec![]),
+        Pubkey::find_program_address(&[], &target.program_id),
+    );
+
     // TODO: exploit the level
-    let _ = (target, offender);
+    let _ = offender;
     Ok(())
 }

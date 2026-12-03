@@ -10,8 +10,10 @@
 //! Upstream starter (`tests/exploit.ts`): a freshly funded keypair —
 //! that is the offender identity here — and the vault PDA derivation.
 //!
-//! Level directory (IDL, tests, HINTS/ — progressive spoilers):
-//! https://github.com/Ackee-Blockchain/Solana-Auditors-Bootcamp/tree/bc0d25cce79b482599a2dde37c3fb112e17e9d0d/Capture-the-Flag/level-1
+//! Level sources (pinned checkout in this repo):
+//! lib/solana-auditors-bootcamp/Capture-the-Flag/level-1
+//! Upstream (commit bc0d25c; HINTS/ spoilers sit one directory up):
+//! https://github.com/Ackee-Blockchain/Solana-Auditors-Bootcamp/tree/bc0d25c/Capture-the-Flag/level-1
 
 use anchor_client::{Client, Cluster};
 use ctf::solana::ackee::level_1::*;
