@@ -78,7 +78,7 @@
         "address": "0x7bc06c482dead17c0e297afbc32f6e63d3846650"
       },
       "level26": {
-        "address": "0x1429859428c0abc9c2c47c8ee9fbaf82cfa0f20f"
+        "double_entry_point": "0x1429859428c0abc9c2c47c8ee9fbaf82cfa0f20f"
       },
       "level27": {
         "address": "0x5081a39b8a5f0e35a8d959395a630b68b74dd30f"
@@ -93,7 +93,7 @@
         "address": "0x04c89607413713ec9775e14b954286519d836fef"
       },
       "level31": {
-        "address": "0x21df544947ba3e8b3c32561399e88b52dc8b2823"
+        "stake": "0x21df544947ba3e8b3c32561399e88b52dc8b2823"
       },
       "level32": {
         "address": "0x2e2ed0cfd3ad2f1d34481277b3204d807ca2f8c2"
@@ -102,7 +102,7 @@
         "address": "0xdc11f7e700a4c898ae5caddb1082cffa76512add"
       },
       "level34": {
-        "address": "0x0355b7b8cb128fa5692729ab3aaa199c1753f726"
+        "bet_house": "0x0355b7b8cb128fa5692729ab3aaa199c1753f726"
       },
       "level35": {
         "address": "0x4ee6ecad1c2dae9f525404de8555724e3c35d07b"
