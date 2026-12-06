@@ -311,6 +311,10 @@ prints the exact failure and the runner reports that level as blocked.
 - `ctf/src/solana/`: persistent Surfpool targets (`ackee/`, `rpc.rs`) plus the
   LiteSVM harness still used by Paradigm 2022 hana.
 - `ctf/src/sui/`: experimental Sui integration, excluded from the default build.
+- `docs/`: background material — [`docs/chain-models.md`](docs/chain-models.md)
+  compares the EVM, Solana, and Sui code/state models with a shared escrow
+  example and collects per-chain vulnerability classes and further reading for
+  security learning through CTFs.
 
 Rust compilation requires the generated artifacts. The setup commands build
 attack helpers with root `forge build` and upstream contracts in place with
