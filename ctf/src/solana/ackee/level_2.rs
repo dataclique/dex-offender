@@ -25,6 +25,8 @@ use std::sync::Arc;
 
 pub const PROGRAM_ID: &str = "5pFB5g5WvBcL5fkaLY5Nz9cqEAxnkRPVgc3DCTKFY7uK";
 
+pub use ackee_level_2_cpi::*;
+
 const SO: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../lib/solana-auditors-bootcamp/Capture-the-Flag/level-2/target/deploy/level_2.so"

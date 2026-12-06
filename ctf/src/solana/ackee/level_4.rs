@@ -24,6 +24,8 @@ use solana_sdk::{
 
 pub const PROGRAM_ID: &str = "D51vhx6jAbBtQVwo1fcYr7RMKQKAAnSUy6v7vRCHCZL3";
 
+pub use ackee_level_4_cpi::*;
+
 const SO: &str = concat!(
     env!("CARGO_MANIFEST_DIR"),
     "/../lib/solana-auditors-bootcamp/Capture-the-Flag/level-4/target/deploy/level_4.so"

@@ -21,6 +21,38 @@ dependencies = [
 ]
 
 [[package]]
+name = "ackee-level-2-cpi"
+version = "0.1.0"
+dependencies = [
+ "anchor-gen",
+ "anchor-lang",
+]
+
+[[package]]
+name = "ackee-level-3-cpi"
+version = "0.1.0"
+dependencies = [
+ "anchor-gen",
+ "anchor-lang",
+]
+
+[[package]]
+name = "ackee-level-4-cpi"
+version = "0.1.0"
+dependencies = [
+ "anchor-gen",
+ "anchor-lang",
+]
+
+[[package]]
+name = "ackee-level-5-cpi"
+version = "0.1.0"
+dependencies = [
+ "anchor-gen",
+ "anchor-lang",
+]
+
+[[package]]
 name = "adler2"
 version = "2.0.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2451,6 +2483,10 @@ name = "ctf"
 version = "0.1.0"
 dependencies = [
  "ackee-level-1-cpi",
+ "ackee-level-2-cpi",
+ "ackee-level-3-cpi",
+ "ackee-level-4-cpi",
+ "ackee-level-5-cpi",
  "agave-feature-set 4.3.2",
  "alloy",
  "async-trait",

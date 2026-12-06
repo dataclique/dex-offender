@@ -22,6 +22,8 @@ use solana_sdk::{
 
 pub const PROGRAM_ID: &str = "5p55Gzc2FwGGHGp6DmncJaw9gbhLRpzj6Uca8Rv1bRhd";
 
+pub use ackee_level_5_cpi::*;
+
 /// Verification program shipped with the challenge (genesis address
 /// from Anchor.toml's test.validator genesis entry).
 pub const VERIFICATION_PROGRAM_ID: &str =

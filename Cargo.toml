@@ -2,7 +2,15 @@
 too_many_arguments = "allow"
 
 [workspace]
-members = ["attack", "cpi/ackee-level-1", "ctf"]
+members = [
+  "attack",
+  "cpi/ackee-level-1",
+  "cpi/ackee-level-2",
+  "cpi/ackee-level-3",
+  "cpi/ackee-level-4",
+  "cpi/ackee-level-5",
+  "ctf",
+]
 default-members = ["attack"]
 resolver = "2"
 
