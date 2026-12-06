@@ -6,8 +6,10 @@
 //! rejects the pinned program's CPI encoding, deployment reports the
 //! exact failure and the runner marks this level blocked.
 //!
-//! Sources:
-//! https://github.com/Ackee-Blockchain/Solana-Auditors-Bootcamp/tree/bc0d25cce79b482599a2dde37c3fb112e17e9d0d/Capture-the-Flag/level-4
+//! Level sources (pinned checkout in this repo):
+//! lib/solana-auditors-bootcamp/Capture-the-Flag/level-4
+//! Upstream (commit bc0d25c; HINTS/ spoilers sit one directory up):
+//! https://github.com/Ackee-Blockchain/Solana-Auditors-Bootcamp/tree/bc0d25c/Capture-the-Flag/level-4
 
 use anchor_client::{Client, Cluster};
 use ctf::solana::ackee::level_4::*;

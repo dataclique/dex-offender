@@ -5,13 +5,13 @@
 //! reveal the secret. The offender is the joining member; the faction
 //! authority that co-signs joins is exposed by the target.
 //!
-//! Sources (readable source fragment upstream):
-//! https://github.com/Ackee-Blockchain/Solana-Auditors-Bootcamp/tree/bc0d25cce79b482599a2dde37c3fb112e17e9d0d/Capture-the-Flag/level-3/src-fragment
-//! https://github.com/Ackee-Blockchain/Solana-Auditors-Bootcamp/blob/bc0d25cce79b482599a2dde37c3fb112e17e9d0d/Capture-the-Flag/level-3/target/idl/level_3.json
-//! https://github.com/Ackee-Blockchain/Solana-Auditors-Bootcamp/blob/bc0d25cce79b482599a2dde37c3fb112e17e9d0d/Capture-the-Flag/level-3/tests/exploit.ts
-//! https://github.com/Ackee-Blockchain/Solana-Auditors-Bootcamp/tree/bc0d25cce79b482599a2dde37c3fb112e17e9d0d/Capture-the-Flag/HINTS/level-3
-//! (HINTS are the upstream's progressive spoilers — open only if you
-//! want them.)
+//! The upstream `src-fragment` declares the same program id as the
+//! deployed program (unlike level 2), so it reads as the real source.
+//!
+//! Level sources (pinned checkout in this repo):
+//! lib/solana-auditors-bootcamp/Capture-the-Flag/level-3
+//! Upstream (commit bc0d25c; HINTS/ spoilers sit one directory up):
+//! https://github.com/Ackee-Blockchain/Solana-Auditors-Bootcamp/tree/bc0d25c/Capture-the-Flag/level-3
 
 use anchor_client::{Client, Cluster};
 use ctf::solana::ackee::level_3::*;
