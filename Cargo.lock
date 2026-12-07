@@ -1025,7 +1025,7 @@ dependencies = [
 [[package]]
 name = "anchor-gen"
 version = "0.4.1"
-source = "git+https://github.com/dataclique/anchor-gen?rev=e42910d18fd27df3b2d48d4374db17f18db3a4f1#e42910d18fd27df3b2d48d4374db17f18db3a4f1"
+source = "git+https://github.com/dataclique/anchor-gen?rev=b68cb6e91ebf61c398fa6de241783dd293cafb89#b68cb6e91ebf61c398fa6de241783dd293cafb89"
 dependencies = [
  "anchor-generate-cpi-crate",
  "anchor-generate-cpi-interface",
@@ -1034,7 +1034,7 @@ dependencies = [
 [[package]]
 name = "anchor-generate-cpi-crate"
 version = "0.4.0"
-source = "git+https://github.com/dataclique/anchor-gen?rev=e42910d18fd27df3b2d48d4374db17f18db3a4f1#e42910d18fd27df3b2d48d4374db17f18db3a4f1"
+source = "git+https://github.com/dataclique/anchor-gen?rev=b68cb6e91ebf61c398fa6de241783dd293cafb89#b68cb6e91ebf61c398fa6de241783dd293cafb89"
 dependencies = [
  "anchor-idl",
  "syn 1.0.109",
@@ -1043,7 +1043,7 @@ dependencies = [
 [[package]]
 name = "anchor-generate-cpi-interface"
 version = "0.4.0"
-source = "git+https://github.com/dataclique/anchor-gen?rev=e42910d18fd27df3b2d48d4374db17f18db3a4f1#e42910d18fd27df3b2d48d4374db17f18db3a4f1"
+source = "git+https://github.com/dataclique/anchor-gen?rev=b68cb6e91ebf61c398fa6de241783dd293cafb89#b68cb6e91ebf61c398fa6de241783dd293cafb89"
 dependencies = [
  "anchor-idl",
  "darling 0.14.4",
@@ -1053,7 +1053,7 @@ dependencies = [
 [[package]]
 name = "anchor-idl"
 version = "0.4.2"
-source = "git+https://github.com/dataclique/anchor-gen?rev=e42910d18fd27df3b2d48d4374db17f18db3a4f1#e42910d18fd27df3b2d48d4374db17f18db3a4f1"
+source = "git+https://github.com/dataclique/anchor-gen?rev=b68cb6e91ebf61c398fa6de241783dd293cafb89#b68cb6e91ebf61c398fa6de241783dd293cafb89"
 dependencies = [
  "anchor-lang-idl-spec",
  "darling 0.14.4",
