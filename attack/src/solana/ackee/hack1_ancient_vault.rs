@@ -15,8 +15,7 @@
 //! Upstream (commit bc0d25c; HINTS/ spoilers sit one directory up):
 //! https://github.com/Ackee-Blockchain/Solana-Auditors-Bootcamp/tree/bc0d25c/Capture-the-Flag/level-1
 
-use anchor_client::{Client, Cluster};
-use ctf::solana::ackee::level_1::*;
+use ctf::solana::ackee::level_1::Target;
 
 pub struct Exploit;
 
@@ -24,18 +23,7 @@ pub async fn attack(
     target: &Target,
     offender: &ctf::solana::SolActor,
 ) -> eyre::Result<()> {
-    // Starter context from the upstream exploit harness:
-    // offender is the funded fresh keypair; the vault PDA is
-    let vault = target.vault_pda();
-    println!("Vault: {vault}");
-
-    // Typed program handle — the sol! equivalent for Anchor programs.
-    // Level 1's types (instruction args, account structs) are re-exported
-    // from this level module via the CPI crate.
-    let client = Client::new(Cluster::Localnet, offender.keypair.clone());
-    let program = client.program(target.program_id)?;
-
     // TODO: exploit the level
-    let _ = program;
+    let _ = (target, offender);
     Ok(())
 }

@@ -13,8 +13,7 @@
 //! Upstream (commit bc0d25c; HINTS/ spoilers sit one directory up):
 //! https://github.com/Ackee-Blockchain/Solana-Auditors-Bootcamp/tree/bc0d25c/Capture-the-Flag/level-3
 
-use anchor_client::{Client, Cluster};
-use ctf::solana::ackee::level_3::*;
+use ctf::solana::ackee::level_3::Target;
 
 pub struct Exploit;
 
@@ -22,31 +21,10 @@ pub async fn attack(
     target: &Target,
     offender: &ctf::solana::SolActor,
 ) -> eyre::Result<()> {
-    // Persistent setup context: the faction and its mint are
-    // initialized on chain (`target.faction`, `target.mint`);
-    // `target.faction_authority` co-signs `obtain_faction_token`, and
-    // the offender is the joining member. When you have extracted the
-    // secret, save it as plain text in
+    // When you have extracted the secret, save it as plain text in
     // .solana/answers/ackee-level-3.txt — the runner submits it to the
     // program.
-    //
-    // Typed program handle — the level module re-exports the generated
-    // bindings (accounts::, instruction::, state::) for every
-    // instruction in the IDL:
-    //
-    //   let client = Client::new(Cluster::Localnet, offender.keypair.clone());
-    //   let program = client.program(target.program_id)?;
-    //   program
-    //       .request()
-    //       .accounts(accounts::ObtainFactionToken { ... })
-    //       .args(instruction::ObtainFactionToken { ... })
-    //       .signer(target.faction_authority.as_ref())
-    //       .send()
-    //       .await?;
-    let client = Client::new(Cluster::Localnet, offender.keypair.clone());
-    let program = client.program(target.program_id)?;
-
     // TODO: exploit the level
-    let _ = program;
+    let _ = (target, offender);
     Ok(())
 }
