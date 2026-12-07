@@ -12,9 +12,11 @@ use ctf::solana::ackee::level_5::Target;
 pub struct Exploit;
 
 pub async fn attack(
-    _target: &Target,
-    _offender: &ctf::solana::SolActor,
+    target: &Target,
+    offender: &ctf::solana::SolActor,
 ) -> eyre::Result<()> {
     // Once you have the answer: submit_answer!(secret)?;
+    // TODO: exploit the level
+    let _ = (target, offender);
     Ok(())
 }
