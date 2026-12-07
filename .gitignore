@@ -16,6 +16,7 @@ ctf/fixtures/sui_smoke/build
 .pre-commit-config.yaml
 
 .solana/
+.sui/
 .surfpool/
 *.sqlite
 *.sqlite-*

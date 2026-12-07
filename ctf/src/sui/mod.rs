@@ -14,8 +14,11 @@
 use blake2::Blake2bVar;
 use blake2::digest::{Update, VariableOutput};
 use ed25519_consensus::SigningKey;
+use eyre::WrapErr;
 use rand::rngs::OsRng;
 use std::{
+    fs::OpenOptions,
+    io::Write,
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     time::{Duration, Instant},
@@ -685,6 +688,96 @@ impl SuiBoard {
         let ctfs = crate::CTFs::from_file()?;
         Ok(ctfs.sui)
     }
+
+    /// Persist through the shared `ctfs.json` board, preserving every
+    /// unrelated section (a load failure is an error, never a silent
+    /// overwrite of other chains' state).
+    pub fn save(&self, path: &Path) -> eyre::Result<()> {
+        let mut root: serde_json::Value = if path.exists() {
+            let text = std::fs::read_to_string(path)?;
+            serde_json::from_str(&text).wrap_err_with(|| {
+                format!("cannot parse existing board {}", path.display())
+            })?
+        } else {
+            serde_json::Value::Object(Default::default())
+        };
+        root["sui"] = serde_json::to_value(self)?;
+        std::fs::write(path, serde_json::to_string_pretty(&root)?)?;
+        Ok(())
+    }
+}
+
+// ------------------------------------------------------------------
+// Persistent localnet: one-time genesis with a persisted offender
+// identity, attach-mode access for deploy and the runner.
+// ------------------------------------------------------------------
+
+/// Persistent offender identity file (workspace-root anchored).
+fn offender_path() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../.sui/offender.json")
+}
+
+/// The persistent offender identity: an ed25519 seed (hex) and its
+/// derived address, created once and never replaced.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct SuiOffender {
+    /// ed25519 seed bytes, hex-encoded.
+    pub seed: String,
+    /// blake2b-derived Sui address for the seed.
+    pub address: String,
+}
+
+impl SuiOffender {
+    /// Load the persisted identity, creating the file on first use. An
+    /// existing file always wins over regeneration; a malformed file
+    /// is an error, never a silent replacement.
+    pub fn load_or_create(path: &Path) -> eyre::Result<Self> {
+        if path.exists() {
+            let text = std::fs::read_to_string(path)?;
+            return serde_json::from_str(&text)
+                .wrap_err_with(|| format!("cannot parse {}", path.display()));
+        }
+        let mut seed = [0u8; 32];
+        rand::RngCore::fill_bytes(&mut OsRng, &mut seed);
+        let address = derive_address(&SigningKey::from(seed))?;
+        let offender =
+            Self { seed: hex::encode(seed), address: address.to_string() };
+        if let Some(parent) =
+            path.parent().filter(|parent| !parent.as_os_str().is_empty())
+        {
+            std::fs::create_dir_all(parent)?;
+        }
+        let mut options = OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let mut file = match options.open(path) {
+            Ok(file) => file,
+            // The file appeared meanwhile: the persisted identity wins.
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+                let text = std::fs::read_to_string(path)?;
+                return serde_json::from_str(&text).wrap_err_with(|| {
+                    format!("cannot parse {}", path.display())
+                });
+            }
+            Err(error) => {
+                return Err(error).wrap_err_with(|| {
+                    format!("cannot create {}", path.display())
+                });
+            }
+        };
+        file.write_all(&serde_json::to_vec(&offender)?)?;
+        file.sync_all()?;
+        Ok(offender)
+    }
+
+    /// Load the production offender identity.
+    pub fn load_default() -> eyre::Result<Self> {
+        Self::load_or_create(&offender_path())
+    }
 }
 
 #[cfg(test)]
@@ -753,5 +846,63 @@ mod tests {
         let err = inject_accounts(&malformed, &[]).expect_err("must fail");
         assert_eq!(err, GenesisTemplateError::DuplicateAccountsHeaders(2));
         assert!(err.to_string().contains("2 accounts: headers"));
+    }
+
+    // -- persistent offender identity contracts -------------------------
+
+    /// An exclusively-owned scratch directory (create_dir fails if the
+    /// name is taken, so nothing inside is ever pre-existing).
+    fn scratch_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir()
+            .join(format!("dex-offender-sui-{name}-{}", std::process::id()));
+        std::fs::create_dir(&dir).expect("exclusive scratch dir");
+        dir
+    }
+
+    #[test]
+    fn offender_identity_is_created_once_and_never_replaced() {
+        let dir = scratch_dir("create-once");
+        let path = dir.join("offender.json");
+        let first = SuiOffender::load_or_create(&path).expect("first create");
+        let second = SuiOffender::load_or_create(&path).expect("second load");
+        assert_eq!(first.seed, second.seed, "identity must persist");
+        assert_eq!(first.address, second.address, "address must persist");
+        assert!(path.exists(), "identity file written");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn corrupt_offender_identity_is_rejected_not_regenerated() {
+        let dir = scratch_dir("corrupt");
+        let path = dir.join("offender.json");
+        std::fs::write(&path, "not json").unwrap();
+        let outcome = SuiOffender::load_or_create(&path);
+        assert!(outcome.is_err(), "corrupt identity must fail loudly");
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            "not json",
+            "corrupt file must be preserved, not overwritten"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    // -- persistent board save contract --------------------------------
+
+    #[test]
+    fn board_save_preserves_unrelated_sections() {
+        let dir = scratch_dir("board-save");
+        let path = dir.join("ctfs.json");
+        std::fs::write(&path, r#"{"ethereum": {"levels": {"some": "entry"}}}"#)
+            .unwrap();
+        SuiBoard::default().save(&path).expect("save");
+        let saved: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap())
+                .unwrap();
+        assert_eq!(
+            saved["ethereum"]["levels"]["some"], "entry",
+            "unrelated chain sections must survive a Sui board save"
+        );
+        assert!(saved.get("sui").is_some(), "the Sui section must be written");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
