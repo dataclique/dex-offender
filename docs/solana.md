@@ -49,13 +49,14 @@ and stop-at-first-unsolved gate. Progress is the chain state itself — your
 solved levels stay solved across runs, and your identity persists through
 `.solana/offender.json`.
 
-Progression is Ackee 1-5 in order. Levels 3-5 end in revealing a secret: once
-you have extracted it, save it as plain text in
-`.solana/answers/ackee-level-N.txt` (N = 3, 4, or 5) and rerun — the runner
-submits your secret to the level's program, which alone decides whether it is
-right. Levels that need you to co-sign with setup identities (level 2's two
-explorer users, level 3's faction authority) expose them on the level's target.
-A level whose setup could not complete prints `Blocked at:` with the reason.
+Progression is Ackee 1–5 in order. For levels 3–5, call
+`crate::solana::submit_answer(level, secret)?` from the level's `attack()`
+callback. The runner checks the answer on the same run and keeps the latest
+submission for future runs.
+
+Levels that need you to co-sign with setup identities (level 2's two explorer
+users, level 3's faction authority) expose them on the level's target. A level
+whose setup could not complete prints `Blocked at:` with the reason.
 
 Inside `attack(target, offender)` — `offender` is your `SolActor`, whose
 `rpc_client()` talks to the localnet and whose keypair signs.

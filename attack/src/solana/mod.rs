@@ -69,20 +69,111 @@
 //! ```
 //!
 
+use std::io::Write;
+use std::path::{Path, PathBuf};
+
+use eyre::{WrapErr, ensure};
+
 pub mod ackee;
 pub mod paradigm2022;
 
-/// The player's discovered secret for a secret-reveal level (3-5),
-/// saved as plain text under `.solana/answers/ackee-level-{level}.txt`.
-/// The runner submits it to the level's program, which alone judges
-/// whether it is the real secret.
+/// Load the player's most recent submission for the runner's level check.
 pub fn player_answer(level: u8) -> Option<String> {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join(format!("../.solana/answers/ackee-level-{level}.txt"));
-    std::fs::read_to_string(path)
+    player_answer_in(&answers_dir(), level)
+}
+
+/// Submit an answer from an Ackee level 3–5 `attack()` callback. The runner
+/// checks it after the callback returns successfully. A new submission replaces
+/// the previous one for that level. Trailing CR and LF characters are ignored.
+pub fn submit_answer(level: u8, answer: impl AsRef<str>) -> eyre::Result<()> {
+    submit_answer_in(&answers_dir(), level, answer.as_ref())
+}
+
+fn answers_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../.solana/answers")
+}
+
+fn answer_path(dir: &Path, level: u8) -> PathBuf {
+    dir.join(format!("ackee-level-{level}.txt"))
+}
+
+fn player_answer_in(dir: &Path, level: u8) -> Option<String> {
+    std::fs::read_to_string(answer_path(dir, level))
         .ok()
         .map(|text| text.trim_end_matches(['\r', '\n']).to_string())
-        .filter(|secret| !secret.is_empty())
+        .filter(|answer| !answer.is_empty())
+}
+
+fn submit_answer_in(dir: &Path, level: u8, answer: &str) -> eyre::Result<()> {
+    ensure!(
+        (3..=5).contains(&level),
+        "Ackee level {level} does not accept answers"
+    );
+    let answer = answer.trim_end_matches(['\r', '\n']);
+    ensure!(!answer.is_empty(), "Ackee level {level} answer is empty");
+
+    std::fs::create_dir_all(dir).wrap_err("create Ackee answer directory")?;
+    let mut file = tempfile::NamedTempFile::new_in(dir)
+        .wrap_err("create temporary Ackee answer file")?;
+    file.write_all(answer.as_bytes()).wrap_err("write Ackee answer")?;
+    file.persist(answer_path(dir, level))
+        .map_err(|error| error.error)
+        .wrap_err("save Ackee answer")?;
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{player_answer_in, submit_answer_in};
+
+    #[test]
+    fn submitted_answer_is_available_for_the_same_level() -> eyre::Result<()> {
+        let temp = tempfile::tempdir()?;
+        let dir = temp.path().join("answers");
+        assert_eq!(player_answer_in(&dir, 3), None);
+
+        submit_answer_in(&dir, 3, " synthetic answer €\r\n")?;
+        assert_eq!(
+            player_answer_in(&dir, 3).as_deref(),
+            Some(" synthetic answer €"),
+            "a submitted answer must be readable by the runner"
+        );
+        assert_eq!(player_answer_in(&dir, 4), None);
+
+        submit_answer_in(&dir, 3, "replacement")?;
+        assert_eq!(player_answer_in(&dir, 3).as_deref(), Some("replacement"));
+        Ok(())
+    }
+
+    #[test]
+    fn empty_submission_preserves_the_previous_answer() -> eyre::Result<()> {
+        let temp = tempfile::tempdir()?;
+        let dir = temp.path();
+        submit_answer_in(dir, 4, "previous")?;
+
+        assert!(submit_answer_in(dir, 4, "\r\n").is_err());
+        assert_eq!(player_answer_in(dir, 4).as_deref(), Some("previous"));
+        Ok(())
+    }
+
+    #[test]
+    fn a_level_without_answer_submission_is_rejected() -> eyre::Result<()> {
+        let temp = tempfile::tempdir()?;
+        let dir = temp.path().join("answers");
+
+        assert!(submit_answer_in(&dir, 2, "synthetic answer").is_err());
+        assert!(!dir.exists());
+        Ok(())
+    }
+
+    #[test]
+    fn a_failed_write_is_reported() -> eyre::Result<()> {
+        let file = tempfile::NamedTempFile::new()?;
+        let error = submit_answer_in(file.path(), 5, "synthetic answer")
+            .expect_err("an answer directory cannot be a regular file");
+        assert!(error.to_string().contains("create Ackee answer directory"));
+        Ok(())
+    }
 }
 
 #[cfg(test)]

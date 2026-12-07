@@ -448,6 +448,9 @@ async fn solana_track() -> eyre::Result<()> {
     let hacker = offender.keypair.as_ref();
     let mut solved = 0usize;
 
+    let answer_hint =
+        Some("Submit your answer from this level's attack() callback.");
+
     macro_rules! play {
         ($label:literal, $load:expr, $check:expr, $attack:expr, $hint:expr) => {{
             let label: &str = $label;
@@ -547,10 +550,7 @@ async fn solana_track() -> eyre::Result<()> {
                 .await
         },
         hack3_hidden_faction::attack,
-        Some(
-            "reveal the faction secret, save it as plain text in \
-             .solana/answers/ackee-level-3.txt, and rerun"
-        )
+        answer_hint
     );
 
     play!(
@@ -566,10 +566,7 @@ async fn solana_track() -> eyre::Result<()> {
                 .await
         },
         hack4_vesting::attack,
-        Some(
-            "reveal the secret, save it as plain text in \
-             .solana/answers/ackee-level-4.txt, and rerun"
-        )
+        answer_hint
     );
 
     play!(
@@ -588,10 +585,7 @@ async fn solana_track() -> eyre::Result<()> {
                 .await
         },
         hack5_guardian_escrow::attack,
-        Some(
-            "reveal the secret, save it as plain text in \
-             .solana/answers/ackee-level-5.txt, and rerun"
-        )
+        answer_hint
     );
 
     println!(

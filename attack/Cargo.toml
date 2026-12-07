@@ -26,4 +26,5 @@ serde_json.workspace = true
 solana-rpc-client-api.workspace = true
 solana-rpc-client.workspace = true
 solana-sdk.workspace = true
+tempfile = "3"
 tokio.workspace = true
