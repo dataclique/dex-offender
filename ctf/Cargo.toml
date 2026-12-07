@@ -59,4 +59,5 @@ sui-crypto = { workspace = true, optional = true }
 sui-rpc = { workspace = true, optional = true }
 sui-sdk-types = { workspace = true, optional = true }
 sui-transaction-builder = { workspace = true, optional = true }
+tempfile = "3"
 tokio.workspace = true

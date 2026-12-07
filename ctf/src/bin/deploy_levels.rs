@@ -135,13 +135,8 @@ async fn deploy_ethereum() -> eyre::Result<()> {
         )
         .await
         .wrap_err("deployment did not finish within 300 seconds")??;
-        let ctfs = ctf::CTFs {
-            ethereum,
-            #[cfg(feature = "sui")]
-            sui: ctf::sui::SuiBoard::default(),
-        };
         println!("Saving levels to ctfs.json...");
-        std::fs::write("ctfs.json", serde_json::to_string_pretty(&ctfs)?)?;
+        ctf::CTFs::save_ethereum(std::path::Path::new("ctfs.json"), &ethereum)?;
         tokio::time::sleep(Duration::from_secs(2)).await;
         Ok(())
     }

@@ -2517,6 +2517,7 @@ dependencies = [
  "sui-rpc",
  "sui-sdk-types",
  "sui-transaction-builder",
+ "tempfile",
  "tokio",
 ]
 

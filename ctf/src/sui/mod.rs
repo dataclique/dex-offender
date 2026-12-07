@@ -748,17 +748,7 @@ impl SuiBoard {
     /// unrelated section (a load failure is an error, never a silent
     /// overwrite of other chains' state).
     pub fn save(&self, path: &Path) -> eyre::Result<()> {
-        let mut root: serde_json::Value = if path.exists() {
-            let text = std::fs::read_to_string(path)?;
-            serde_json::from_str(&text).wrap_err_with(|| {
-                format!("cannot parse existing board {}", path.display())
-            })?
-        } else {
-            serde_json::Value::Object(Default::default())
-        };
-        root["sui"] = serde_json::to_value(self)?;
-        std::fs::write(path, serde_json::to_string_pretty(&root)?)?;
-        Ok(())
+        crate::save_board_section(path, "sui", serde_json::to_value(self)?)
     }
 }
 
