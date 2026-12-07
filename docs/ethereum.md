@@ -1,5 +1,9 @@
 # Ethereum track guide
 
+Start with the [shared setup](../README.md#setup). For background, see how
+[EVM contracts hold code and state](chain-models.md#evm--code-and-state-are-fused),
+or compare the [Solana practice loop](solana.md#playing).
+
 ## Localnet and deployment
 
 Run `cargo run -p ctf --bin deploy_levels -- ethereum` to create the saved

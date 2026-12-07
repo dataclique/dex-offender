@@ -154,22 +154,28 @@ authors' own write-ups cover the specifics.
 
 ## Further reading
 
-Ecosystem documentation:
+### Ethereum resources
 
-- Solidity and the EVM: <https://docs.soliditylang.org/>,
-  <https://www.evm.codes/>
-- Solana core concepts (accounts, PDAs, runtime):
-  <https://solana.com/docs/core/accounts>, <https://solana.com/docs/core/pda>
-- Sealevel — the parallel-processing design note:
-  <https://medium.com/solana-labs/sealevel-parallel-processing-thousands-of-smart-contracts-cd0a0d0c6>
-- Anchor framework: <https://www.anchor-lang.com/>
-- Sui concepts (objects, ownership, Move):
-  <https://docs.sui.io/concepts/object-ownership>, <https://move-book.com/>
+- Practice: [Run the Ethereum track](ethereum.md#practice).
+- Reference: [Solidity documentation](https://docs.soliditylang.org/) and the
+  [EVM opcode reference](https://www.evm.codes/).
+- Challenges: [Ethernaut](https://ethernaut.openzeppelin.com/),
+  [Damn Vulnerable DeFi](https://www.damnvulnerabledefi.xyz/), and
+  [Paradigm CTF 2023](https://github.com/paradigmxyz/paradigm-ctf-2023).
 
-The suites in this repository, with their own per-level guidance:
+### Solana resources
 
-- Ethernaut: <https://ethernaut.openzeppelin.com/>
-- Damn Vulnerable DeFi: <https://www.damnvulnerabledefi.xyz/>
-- Paradigm CTF 2021-2023: <https://github.com/paradigmxyz/paradigm-ctf-2023>
-- Ackee Solana Auditors Bootcamp:
-  <https://github.com/Ackee-Blockchain/Solana-Auditors-Bootcamp>
+- Practice: [Run the Solana track](solana.md#playing) or
+  [read program state with typed bindings](solana.md#reading-program-state).
+- Reference: [Accounts](https://solana.com/docs/core/accounts),
+  [program-derived addresses](https://solana.com/docs/core/pda),
+  [Sealevel’s parallel execution design](https://medium.com/solana-labs/sealevel-parallel-processing-thousands-of-smart-contracts-cd0a0d0c6),
+  and the [Anchor framework](https://www.anchor-lang.com/).
+- Challenges:
+  [Ackee Solana Auditors Bootcamp](https://github.com/Ackee-Blockchain/Solana-Auditors-Bootcamp).
+
+### Sui resources
+
+- Reference:
+  [Sui object ownership](https://docs.sui.io/concepts/object-ownership) and
+  [The Move Book](https://move-book.com/).

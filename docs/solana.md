@@ -1,8 +1,8 @@
 # Solana track guide
 
-Practical guide for the Solana CTF track: chain setup, playing loop, bindings,
-and state access. For the conceptual background — how Solana's account/PDA model
-compares with EVM and Sui — see [`chain-models.md`](chain-models.md).
+Start with the [shared setup](../README.md#setup). For background, see how
+[Solana separates program code from account state](chain-models.md#solana--code-is-one-account-state-is-a-population-of-accounts),
+or compare the [Ethereum practice loop](ethereum.md#practice).
 
 ## Layout
 
