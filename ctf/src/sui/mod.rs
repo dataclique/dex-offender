@@ -729,8 +729,19 @@ pub struct SmokeTarget {
 
 impl SuiBoard {
     pub fn from_file() -> eyre::Result<Self> {
-        let ctfs = crate::CTFs::from_file()?;
-        Ok(ctfs.sui)
+        Self::decode(
+            &std::fs::read_to_string("ctfs.json")
+                .or_else(|_| std::fs::read_to_string("../ctfs.json"))?,
+        )
+    }
+
+    fn decode(text: &str) -> eyre::Result<Self> {
+        let mut sections: serde_json::Map<String, serde_json::Value> =
+            serde_json::from_str(text)?;
+        match sections.remove("sui") {
+            Some(sui) => Ok(serde_json::from_value(sui)?),
+            None => Ok(Self::default()),
+        }
     }
 
     /// Persist through the shared `ctfs.json` board, preserving every
@@ -972,6 +983,28 @@ mod tests {
         );
         assert!(saved.get("sui").is_some(), "the Sui section must be written");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn sui_only_board_can_be_loaded() -> eyre::Result<()> {
+        let dir = scratch_dir("sui-only-board");
+        let path = dir.join("ctfs.json");
+        let board = SuiBoard {
+            smoke: Some(SmokeTarget {
+                package: Address::from_static(
+                    "0x0000000000000000000000000000000000000000000000000000000000000001",
+                ),
+            }),
+            ..Default::default()
+        };
+        let outcome = (|| {
+            board.save(&path)?;
+            SuiBoard::decode(&std::fs::read_to_string(&path)?)
+        })();
+        std::fs::remove_dir_all(&dir)?;
+
+        assert_eq!(outcome?, board);
+        Ok(())
     }
 
     // -- attached localnet lifecycle -----------------------------------
