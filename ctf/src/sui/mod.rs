@@ -296,9 +296,11 @@ impl PublishOutcome {
     }
 }
 
-/// A running local Sui network owned by this handle.
+/// A running local Sui network. Owned mode spawns and tears down the
+/// child process; attached mode connects to an externally managed
+/// network (devenv up) and never stops or removes anything.
 pub struct SuiLocalnet {
-    child: Child,
+    child: Option<Child>,
     dir: PathBuf,
     client: sui_rpc::Client,
     torn_down: bool,
@@ -442,7 +444,8 @@ impl SuiLocalnet {
             tokio::time::sleep(Duration::from_millis(1500)).await;
         };
 
-        let localnet = Self { child, dir, client, torn_down: false };
+        let localnet =
+            Self { child: Some(child), dir, client, torn_down: false };
 
         let (deployer_key, deployer_seed) = keys.remove(0);
         let (user_key, user_seed) = keys.remove(0);
@@ -625,12 +628,51 @@ impl SuiLocalnet {
             return Ok(());
         }
         self.torn_down = true;
-        stop_child(&mut self.child, "localnet teardown")?;
+        let mut child = self
+            .child
+            .take()
+            .ok_or_else(|| eyre::eyre!("localnet has no child process"))?;
+        stop_child(&mut child, "localnet teardown")?;
         // the OS needs a moment to release the port; callers assert it
         tokio::time::sleep(Duration::from_secs(2)).await;
         std::fs::remove_dir_all(&self.dir)?;
         let _ = std::fs::remove_file(Self::template_path());
         Ok(())
+    }
+
+    /// Construct a test-only attached localnet (no child process).
+    #[cfg(test)]
+    fn attached_for_test(dir: PathBuf) -> Self {
+        Self {
+            child: None,
+            dir,
+            client: sui_rpc::Client::new(LOCALNET_RPC_URL)
+                .expect("test client construction"),
+            torn_down: false,
+        }
+    }
+
+    /// Connect to an externally managed local Sui network (started by
+    /// `devenv up` or `sui start`) without owning its lifecycle.
+    /// Teardown and Drop on an attached handle never stop the network
+    /// or remove its files.
+    pub async fn attach(url: &str) -> eyre::Result<Self> {
+        let client = sui_rpc::Client::new(url).map_err(|e| {
+            eyre::eyre!(
+                "cannot reach Sui localnet at {url} \
+             (start it with devenv up or sui start): {e}"
+            )
+        })?;
+        let mut ledger = client.clone().ledger_client();
+        let health = ledger
+            .get_checkpoint(
+                sui_rpc::proto::sui::rpc::v2::GetCheckpointRequest::const_default(),
+            )
+            .await
+            .map_err(|e| eyre::eyre!("Sui localnet at {url} is not healthy \
+             (start it with devenv up or sui start): {e}"))?;
+        let _ = health;
+        Ok(Self { child: None, dir: sui_state_dir(), client, torn_down: false })
     }
 }
 
@@ -638,8 +680,10 @@ impl Drop for SuiLocalnet {
     fn drop(&mut self) {
         if !self.torn_down {
             self.torn_down = true;
-            // best-effort sync mirror of teardown; errors preserve scratch
-            if stop_child(&mut self.child, "localnet drop").is_ok()
+            // best-effort sync mirror of teardown for owned localnets;
+            // attached localnets have nothing to stop or remove.
+            if let Some(child) = self.child.as_mut()
+                && stop_child(child, "localnet drop").is_ok()
                 && self.dir.exists()
             {
                 let _ = std::fs::remove_dir_all(&self.dir);
@@ -717,6 +761,11 @@ fn offender_path() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../.sui/offender.json")
 }
 
+/// Persistent Sui chain state directory (workspace-root anchored).
+fn sui_state_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../.sui/sui-localnet")
+}
+
 /// The persistent offender identity: an ed25519 seed (hex) and its
 /// derived address, created once and never replaced.
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -777,6 +826,25 @@ impl SuiOffender {
     /// Load the production offender identity.
     pub fn load_default() -> eyre::Result<Self> {
         Self::load_or_create(&offender_path())
+    }
+
+    /// The offender as a full signing actor against an attached
+    /// localnet. The derived address must match the persisted one —
+    /// a mismatch is a typed error, never a silent identity change.
+    pub fn to_actor(&self, localnet: &SuiLocalnet) -> eyre::Result<SuiActor> {
+        let seed: [u8; 32] = hex::decode(&self.seed)?
+            .try_into()
+            .map_err(|_| eyre::eyre!("offender seed is not 32 bytes"))?;
+        let signing_key = SigningKey::from(seed);
+        let address = derive_address(&signing_key)?;
+        let persisted = self.address.parse::<Address>()?;
+        eyre::ensure!(
+            address == persisted,
+            "offender identity file is inconsistent: derived {address} \
+             but stored {}",
+            self.address
+        );
+        Ok(SuiActor { address, signing_key, seed, client: localnet.client() })
     }
 }
 
@@ -904,5 +972,84 @@ mod tests {
         );
         assert!(saved.get("sui").is_some(), "the Sui section must be written");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    // -- attached localnet lifecycle -----------------------------------
+
+    #[tokio::test]
+    async fn attached_localnet_drop_preserves_files() {
+        let dir = scratch_dir("attach-drop");
+        let sentinel = dir.join("network.yaml");
+        std::fs::write(&sentinel, "sentinel").unwrap();
+
+        let localnet = SuiLocalnet::attached_for_test(dir.clone());
+        drop(localnet);
+
+        assert!(
+            sentinel.exists(),
+            "attached localnet drop must not remove files"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn attach_to_unreachable_localnet_is_an_actionable_error() {
+        // Port 0 is never bound; attach must fail with the endpoint
+        // and a startup hint in the error.
+        let outcome = SuiLocalnet::attach("http://127.0.0.1:0").await;
+        let Err(error) = outcome else {
+            panic!("attach to a dead endpoint must fail");
+        };
+        assert!(
+            error.to_string().contains("http://127.0.0.1:0"),
+            "error must name the unreachable endpoint: {error}"
+        );
+        assert!(
+            error.to_string().contains("start"),
+            "error must say how to start the chain: {error}"
+        );
+    }
+
+    // -- offender-to-actor contracts ---------------------------------
+
+    fn offender_with_known_seed() -> (SuiOffender, [u8; 32]) {
+        let seed = [42u8; 32];
+        let address = derive_address(&SigningKey::from(seed)).unwrap();
+        (
+            SuiOffender {
+                seed: hex::encode(seed),
+                address: address.to_string(),
+            },
+            seed,
+        )
+    }
+
+    #[tokio::test]
+    async fn to_actor_returns_a_signing_actor_with_the_stored_identity() {
+        let (offender, seed) = offender_with_known_seed();
+        let localnet = SuiLocalnet::attached_for_test(scratch_dir("to-actor"));
+        let actor = offender
+            .to_actor(&localnet)
+            .expect("valid identity converts to an actor");
+        let expected = derive_address(&SigningKey::from(seed)).unwrap();
+        assert_eq!(actor.address, expected, "actor carries the identity");
+        assert_eq!(actor.seed, seed, "actor carries the signing seed");
+        let _ = std::fs::remove_dir_all(localnet.scratch_dir());
+    }
+
+    #[tokio::test]
+    async fn to_actor_rejects_a_mismatched_stored_address() {
+        let (mut offender, _) = offender_with_known_seed();
+        // Store a valid but wrong address.
+        let wrong = derive_address(&SigningKey::from([99u8; 32])).unwrap();
+        offender.address = wrong.to_string();
+        let localnet =
+            SuiLocalnet::attached_for_test(scratch_dir("to-actor-mismatch"));
+        let outcome = offender.to_actor(&localnet);
+        assert!(
+            outcome.is_err(),
+            "a seed/address mismatch must be a typed error"
+        );
+        let _ = std::fs::remove_dir_all(localnet.scratch_dir());
     }
 }
