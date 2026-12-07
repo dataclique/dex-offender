@@ -14,6 +14,7 @@
 use alloy::providers::Provider;
 use attack::ethereum::{damn_vulnerable_defi as dvd, ethernaut, paradigm_2023};
 use attack::hints;
+use attack::solana::ackee::check_ancient_vault_answer;
 use clap::Parser;
 use ctf::{Exploit, Level, Roles};
 
@@ -524,9 +525,14 @@ async fn solana_track() -> eyre::Result<()> {
     play!(
         "Ackee 1 — Ancient Vault",
         async { level_1::Target::from_rpc(rpc).await },
-        |target: level_1::Target| async move { target.check_rpc(rpc).await },
+        |target: level_1::Target| async move {
+            let answer = level_1::Target::typed_player_answer()?;
+            check_ancient_vault_answer(&target, rpc, answer.as_ref()).await
+        },
         hack1_ancient_vault::attack,
-        None::<&str>
+        Some(
+            "In this level's attack(), call submit_answer!([first, second])?;"
+        )
     );
 
     play!(
@@ -699,6 +705,35 @@ mod tests {
         process::{Child, Command, Stdio},
         time::Duration,
     };
+
+    #[tokio::test]
+    async fn ackee_one_does_not_advance_without_a_submission()
+    -> eyre::Result<()> {
+        use ctf::solana::ackee::level_1;
+        use solana_rpc_client::nonblocking::rpc_client::{Mocks, RpcClient};
+        use solana_rpc_client_api::request::RpcRequest;
+
+        let target =
+            level_1::Target { program_id: level_1::PROGRAM_ID.parse()? };
+        let mut responses = Mocks::new();
+        responses.insert(
+            RpcRequest::GetAccountInfo,
+            serde_json::json!({
+                "context": {"slot": 1},
+                "value": {
+                    "owner": target.program_id.to_string(),
+                    "lamports": 1,
+                    "data": ["", "base64"],
+                    "executable": false,
+                    "rentEpoch": 0
+                }
+            }),
+        );
+        let rpc =
+            RpcClient::new_mock_with_mocks("succeeds".to_owned(), responses);
+        assert!(!check_ancient_vault_answer(&target, &rpc, None).await?);
+        Ok(())
+    }
 
     struct OwnedAnvil {
         child: Child,

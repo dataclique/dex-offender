@@ -102,7 +102,7 @@ fn player_answer_in(dir: &Path, level: u8) -> Option<String> {
 
 fn submit_answer_in(dir: &Path, level: u8, answer: &str) -> eyre::Result<()> {
     ensure!(
-        (3..=5).contains(&level),
+        matches!(level, 1 | 3..=5),
         "Ackee level {level} does not accept answers"
     );
     let answer = answer.trim_end_matches(['\r', '\n']);
@@ -142,6 +142,20 @@ mod tests {
     }
 
     #[test]
+    fn level_one_submission_persists_both_parts() -> eyre::Result<()> {
+        use super::ackee::AnswerPayload as _;
+
+        let temp = tempfile::tempdir()?;
+        let answer =
+            ["first synthetic part".to_owned(), "line two\n".to_owned()];
+        submit_answer_in(temp.path(), 1, &answer.clone().encode()?)?;
+        let saved =
+            player_answer_in(temp.path(), 1).expect("saved level one answer");
+        assert_eq!(<[String; 2]>::decode(saved)?, answer);
+        Ok(())
+    }
+
+    #[test]
     fn empty_submission_preserves_the_previous_answer() -> eyre::Result<()> {
         let temp = tempfile::tempdir()?;
         let dir = temp.path();
@@ -174,7 +188,9 @@ mod tests {
 
 #[cfg(test)]
 mod practice {
-    use crate::solana::ackee::hack1_ancient_vault;
+    use crate::solana::ackee::{
+        AnswerLevel as _, check_ancient_vault_answer, hack1_ancient_vault,
+    };
     use ctf::solana::{SolActor, ackee::level_1, rpc};
 
     #[tokio::test]
@@ -183,13 +199,19 @@ mod practice {
         let offender =
             SolActor::from_file(&rpc::rpc_url()?, rpc::keypair_path())?;
         let target = level_1::Target::from_rpc(offender.rpc_client()).await?;
-        if !target.check_rpc(offender.rpc_client()).await? {
+        let check = || async {
+            let answer = level_1::Target::typed_player_answer()?;
+            check_ancient_vault_answer(
+                &target,
+                offender.rpc_client(),
+                answer.as_ref(),
+            )
+            .await
+        };
+        if !check().await? {
             hack1_ancient_vault::attack(&target, &offender).await?;
         }
-        eyre::ensure!(
-            target.check_rpc(offender.rpc_client()).await?,
-            "Ancient Vault is not solved"
-        );
+        eyre::ensure!(check().await?, "Ancient Vault is not solved");
         Ok(())
     }
 }

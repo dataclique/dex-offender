@@ -49,10 +49,16 @@ and stop-at-first-unsolved gate. Progress is the chain state itself — your
 solved levels stay solved across runs, and your identity persists through
 `.solana/offender.json`.
 
-Progression is Ackee 1–5 in order. In levels 3–5, call `submit_answer!(secret)?`
-from `attack()`. The macro gets the level from the scaffold's `Target` type. The
-runner checks the answer on the same run and keeps the latest submission for
-future runs.
+Progression is Ackee 1–5 in order. Submit answers inside the level's `attack()`
+callback:
+
+- Level 1: `submit_answer!([first, second])?`, with two `String` values in
+  order. The runner requires a matching submission and the on-chain objective.
+- Levels 3–5: `submit_answer!(secret)?`, with a `String` or `&str`.
+
+The scaffold's `Target` type determines the answer type. The runner checks the
+submission on the same run and keeps it for future runs. Level 2 uses its
+on-chain completion check.
 
 Levels that need you to co-sign with setup identities (level 2's two explorer
 users, level 3's faction authority) expose them on the level's target. A level
