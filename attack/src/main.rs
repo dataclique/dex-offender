@@ -429,8 +429,8 @@ async fn main() -> eyre::Result<()> {
 /// in order with the same outcome semantics as the Ethereum track.
 async fn solana_track() -> eyre::Result<()> {
     use attack::solana::ackee::{
-        hack1_ancient_vault, hack2_monster_battle, hack3_hidden_faction,
-        hack4_vesting, hack5_guardian_escrow,
+        AnswerLevel as _, hack1_ancient_vault, hack2_monster_battle,
+        hack3_hidden_faction, hack4_vesting, hack5_guardian_escrow,
     };
     use ctf::solana::ackee::{
         self, level_1, level_2, level_3, level_4, level_5,
@@ -449,7 +449,7 @@ async fn solana_track() -> eyre::Result<()> {
     let mut solved = 0usize;
 
     let answer_hint =
-        Some("Submit your answer from this level's attack() callback.");
+        Some("In this level's attack(), call submit_answer!(secret)?;");
 
     macro_rules! play {
         ($label:literal, $load:expr, $check:expr, $attack:expr, $hint:expr) => {{
@@ -545,7 +545,7 @@ async fn solana_track() -> eyre::Result<()> {
                 .check_rpc(
                     rpc,
                     hacker,
-                    attack::solana::player_answer(3).as_deref(),
+                    level_3::Target::player_answer().as_deref(),
                 )
                 .await
         },
@@ -561,7 +561,7 @@ async fn solana_track() -> eyre::Result<()> {
                 .check_rpc(
                     rpc,
                     hacker,
-                    attack::solana::player_answer(4).as_deref(),
+                    level_4::Target::player_answer().as_deref(),
                 )
                 .await
         },
@@ -580,7 +580,7 @@ async fn solana_track() -> eyre::Result<()> {
                 .check_rpc(
                     rpc,
                     hacker,
-                    attack::solana::player_answer(5).as_deref(),
+                    level_5::Target::player_answer().as_deref(),
                 )
                 .await
         },

@@ -77,15 +77,11 @@ use eyre::{WrapErr, ensure};
 pub mod ackee;
 pub mod paradigm2022;
 
-/// Load the player's most recent submission for the runner's level check.
-pub fn player_answer(level: u8) -> Option<String> {
+fn player_answer(level: u8) -> Option<String> {
     player_answer_in(&answers_dir(), level)
 }
 
-/// Submit an answer from an Ackee level 3–5 `attack()` callback. The runner
-/// checks it after the callback returns successfully. A new submission replaces
-/// the previous one for that level. Trailing CR and LF characters are ignored.
-pub fn submit_answer(level: u8, answer: impl AsRef<str>) -> eyre::Result<()> {
+fn submit_answer(level: u8, answer: impl AsRef<str>) -> eyre::Result<()> {
     submit_answer_in(&answers_dir(), level, answer.as_ref())
 }
 

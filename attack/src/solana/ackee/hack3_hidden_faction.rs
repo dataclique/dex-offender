@@ -15,6 +15,6 @@ pub async fn attack(
     _target: &Target,
     _offender: &ctf::solana::SolActor,
 ) -> eyre::Result<()> {
-    // Once you have the answer: crate::solana::submit_answer(3, secret)?;
+    // Once you have the answer: submit_answer!(secret)?;
     Ok(())
 }
