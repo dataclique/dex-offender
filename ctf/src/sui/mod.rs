@@ -6,7 +6,7 @@
 //! is generated from a template whose `accounts:` section pre-funds
 //! exactly those addresses — no faucet service, no CLI keystore, no
 //! secret-bearing output. The localnet runs the official `sui` CLI as a
-//! child process with everything under `.tmp/sui-localnet` (git-ignored,
+//! child process with everything under `.tmp/sui-localnet-<run>` (git-ignored,
 //! exclusively owned). Reads go through the official SDK's gRPC client.
 //! Set `SUI_LOCALNET_TEST=1` (plus `SUI_BIN` when needed) to run the
 //! live lifecycle tests.
@@ -193,10 +193,19 @@ fn sui_command() -> Command {
     Command::new(bin)
 }
 
-/// Absolute scratch path anchored at the workspace root
-/// (cwd-independent).
-fn scratch_path() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join(".tmp/sui-localnet")
+/// Absolute scratch path for one owned localnet run, anchored at the
+/// workspace root (cwd-independent). The name is unique per call, so a
+/// directory left behind by an interrupted run never blocks the next one.
+fn scratch_path() -> eyre::Result<PathBuf> {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|error| {
+            eyre::eyre!("system clock is before the unix epoch: {error}")
+        })?
+        .as_nanos();
+    Ok(Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join(format!(".tmp/sui-localnet-{}-{nanos}", std::process::id())))
 }
 
 /// Insert pre-funded accounts into a genesis template's `accounts:`
@@ -318,6 +327,50 @@ fn package_candidates(created: &[CreatedObject]) -> PackageChoice {
     }
 }
 
+/// Addresses of the packages a compiled module links to: the addresses of
+/// its module handles (which include friend declarations) except its own.
+pub fn linked_addresses(module_bytes: &[u8]) -> eyre::Result<Vec<Address>> {
+    use move_binary_format::internals::ModuleIndex as _;
+    let module = move_binary_format::CompiledModule::deserialize_with_defaults(
+        module_bytes,
+    )
+    .map_err(|e| eyre::eyre!("deserialize move module: {e:?}"))?;
+    let self_address =
+        module.module_handles[module.self_handle_idx().into_index()].address;
+    let linked = module
+        .module_handles
+        .iter()
+        .map(|handle| handle.address)
+        .filter(|address| *address != self_address)
+        .map(|address| module.address_identifiers[address.into_index()])
+        .map(|address| {
+            Address::new(address.as_slice().try_into().expect("32 bytes"))
+        })
+        .collect();
+    Ok(linked)
+}
+
+/// Reject a module that links to a package missing from `dependencies`.
+fn ensure_dependencies_cover(
+    modules: &[Vec<u8>],
+    dependencies: &[Address],
+) -> eyre::Result<()> {
+    for module in modules {
+        for address in linked_addresses(module)? {
+            eyre::ensure!(
+                dependencies.contains(&address),
+                "a published module links to {address}, which is missing from the dependencies {dependencies:?}"
+            );
+        }
+    }
+    Ok(())
+}
+
+/// Whether a chain object is a published package.
+fn is_package(object: &sui_sdk_types::Object) -> bool {
+    matches!(object.data(), sui_sdk_types::ObjectData::Package(_))
+}
+
 impl PublishOutcome {
     /// The first created object owned as `kind` (proto OwnerKind),
     /// excluding the package itself.
@@ -353,7 +406,7 @@ impl SuiLocalnet {
             }
         }
 
-        let dir = scratch_path();
+        let dir = scratch_path()?;
         // Exclusive ownership: the scratch must not exist at all — a
         // pre-existing path (even empty, even a symlink) is not ours to
         // regenerate or recursively delete.
@@ -391,7 +444,7 @@ impl SuiLocalnet {
         // genesis template pre-funding exactly the role addresses; the
         // template lives OUTSIDE the scratch dir so `genesis -f` never
         // wipes it, and is created fresh per run (exclusively ours).
-        let template_path = Self::template_path();
+        let template_path = Self::template_path(&dir);
         if template_path.symlink_metadata().is_ok() {
             cleanup_dir();
             return Err(eyre::eyre!(
@@ -531,52 +584,78 @@ impl SuiLocalnet {
         Ok((localnet, roles))
     }
 
+    /// The object `id` as the chain serves it right now. `Ok(None)` means
+    /// the chain does not serve it yet; a served object that fails to
+    /// decode is an error.
+    async fn read_object(
+        &self,
+        id: &str,
+    ) -> eyre::Result<Option<sui_sdk_types::Object>> {
+        use sui_rpc::field::{FieldMask, FieldMaskUtil};
+        use sui_rpc::proto::sui::rpc::v2::GetObjectRequest;
+
+        let mut client = self.client();
+        let mut ledger = client.ledger_client();
+        let mut request = GetObjectRequest::const_default();
+        request.object_id = Some(id.to_owned());
+        request.read_mask =
+            Some(FieldMask::from_paths(["bcs.value".to_string()]));
+        let Ok(response) = ledger.get_object(request).await else {
+            return Ok(None);
+        };
+        let Some(raw) = response
+            .into_inner()
+            .object
+            .and_then(|object| object.bcs)
+            .and_then(|bcs| bcs.value)
+        else {
+            return Ok(None);
+        };
+        let object = bcs::from_bytes(&raw).map_err(|error| {
+            eyre::eyre!("deserialize object {id}: {error:?}")
+        })?;
+        Ok(Some(object))
+    }
+
     /// The candidate that the chain reports as a package object.
     async fn package_among(
         &self,
         candidates: &[String],
         created: &[CreatedObject],
     ) -> eyre::Result<String> {
-        use sui_rpc::field::{FieldMask, FieldMaskUtil};
-        use sui_rpc::proto::sui::rpc::v2::GetObjectRequest;
-
         let deadline =
             std::time::Instant::now() + std::time::Duration::from_secs(30);
         loop {
-            let mut client = self.client();
-            let mut ledger = client.ledger_client();
             for id in candidates {
-                let mut request = GetObjectRequest::const_default();
-                request.object_id = Some(id.clone());
-                request.read_mask =
-                    Some(FieldMask::from_paths(["bcs.value".to_string()]));
-                let Ok(response) = ledger.get_object(request).await else {
-                    continue;
-                };
-                let Some(raw) = response
-                    .into_inner()
-                    .object
-                    .and_then(|object| object.bcs)
-                    .and_then(|bcs| bcs.value)
-                else {
-                    continue;
-                };
-                let envelope: sui_sdk_types::Object = bcs::from_bytes(&raw)
-                    .map_err(|error| {
-                        eyre::eyre!(
-                            "deserialize created object {id}: {error:?}"
-                        )
-                    })?;
-                if matches!(
-                    envelope.data(),
-                    sui_sdk_types::ObjectData::Package(_)
-                ) {
+                let served = self.read_object(id).await?;
+                if matches!(served.as_ref(), Some(object) if is_package(object))
+                {
                     return Ok(id.clone());
                 }
             }
             eyre::ensure!(
                 std::time::Instant::now() < deadline,
                 "publish created no readable package among {candidates:?}; created: {created:?}"
+            );
+            tokio::time::sleep(std::time::Duration::from_millis(1000)).await;
+        }
+    }
+
+    /// Wait until the chain serves the freshly published package.
+    ///
+    /// A transaction that depends on a package published a moment earlier
+    /// fails its input check until the chain serves that package.
+    async fn wait_for_package(&self, id: &str) -> eyre::Result<()> {
+        let deadline =
+            std::time::Instant::now() + std::time::Duration::from_secs(60);
+        loop {
+            let served = self.read_object(id).await?;
+            if matches!(served.as_ref(), Some(object) if is_package(object)) {
+                return Ok(());
+            }
+            eyre::ensure!(
+                std::time::Instant::now() < deadline,
+                "published package {id} is not served by the chain yet"
             );
             tokio::time::sleep(std::time::Duration::from_millis(1000)).await;
         }
@@ -600,6 +679,7 @@ impl SuiLocalnet {
         use sui_transaction_builder::TransactionBuilder;
 
         let mut client = self.client();
+        ensure_dependencies_cover(&modules, &dependencies)?;
         let mut builder = TransactionBuilder::new();
         let cap = builder.publish(modules, dependencies);
         // the publish result (UpgradeCap) must be consumed: transfer it
@@ -689,6 +769,7 @@ impl SuiLocalnet {
                 ));
             }
         };
+        self.wait_for_package(&package).await?;
         Ok(PublishOutcome { package, created })
     }
 
@@ -702,10 +783,11 @@ impl SuiLocalnet {
         &self.dir
     }
 
-    /// The per-run genesis template path (removed with the network).
-    fn template_path() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../.tmp/sui-genesis-template.ini")
+    /// The per-run genesis template path (removed with the network). It sits
+    /// next to the run's scratch directory, outside it, so `genesis -f`
+    /// never wipes it.
+    fn template_path(scratch: &Path) -> PathBuf {
+        scratch.with_extension("ini")
     }
 
     /// Stop the network (confirmed) and remove the scratch directory
@@ -723,7 +805,7 @@ impl SuiLocalnet {
         // the OS needs a moment to release the port; callers assert it
         tokio::time::sleep(Duration::from_secs(2)).await;
         std::fs::remove_dir_all(&self.dir)?;
-        let _ = std::fs::remove_file(Self::template_path());
+        let _ = std::fs::remove_file(Self::template_path(&self.dir));
         Ok(())
     }
 
@@ -774,7 +856,7 @@ impl Drop for SuiLocalnet {
                 && self.dir.exists()
             {
                 let _ = std::fs::remove_dir_all(&self.dir);
-                let _ = std::fs::remove_file(Self::template_path());
+                let _ = std::fs::remove_file(Self::template_path(&self.dir));
             }
         }
     }
@@ -1115,6 +1197,69 @@ mod tests {
             package_candidates(&ambiguous),
             PackageChoice::Candidates(vec!["package".into(), "frozen".into()])
         );
+    }
+
+    #[test]
+    fn linked_addresses_cover_every_package_but_the_module_itself()
+    -> eyre::Result<()> {
+        use crate::sui::mysten_ctf::lootboxes::USDC_MODULE;
+
+        let linked = linked_addresses(USDC_MODULE)?;
+        let std = Address::from_static(
+            "0x0000000000000000000000000000000000000000000000000000000000000001",
+        );
+        let sui = Address::from_static(
+            "0x0000000000000000000000000000000000000000000000000000000000000002",
+        );
+        assert!(
+            linked.contains(&std) && linked.contains(&sui),
+            "framework links are reported: {linked:?}"
+        );
+        assert!(
+            !linked.contains(&original_self_address(USDC_MODULE)?),
+            "the module's own address is not a link: {linked:?}"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn publish_rejects_a_module_dependency_that_is_not_listed()
+    -> eyre::Result<()> {
+        use crate::sui::mysten_ctf::lootboxes::USDC_MODULE;
+
+        let missing = ensure_dependencies_cover(&[USDC_MODULE.to_vec()], &[])
+            .expect_err("no dependencies listed");
+        assert!(
+            missing.to_string().contains("missing from the dependencies"),
+            "unexpected error: {missing}"
+        );
+
+        let listed = linked_addresses(USDC_MODULE)?;
+        eyre::ensure!(!listed.is_empty(), "the USDC module links to packages");
+        ensure_dependencies_cover(&[USDC_MODULE.to_vec()], &listed)
+    }
+
+    #[test]
+    fn each_run_gets_its_own_scratch_path() -> eyre::Result<()> {
+        let first = scratch_path()?;
+        let second = scratch_path()?;
+        assert_ne!(
+            first, second,
+            "an interrupted run's leftover must not block the next run"
+        );
+        let parent =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join(".tmp");
+        assert_eq!(first.parent(), Some(parent.as_path()));
+        assert_eq!(
+            SuiLocalnet::template_path(&first),
+            first.with_extension("ini"),
+            "the genesis template must belong to the same run"
+        );
+        assert_ne!(
+            SuiLocalnet::template_path(&first),
+            SuiLocalnet::template_path(&second)
+        );
+        Ok(())
     }
 
     // -- attached localnet lifecycle -----------------------------------
