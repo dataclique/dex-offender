@@ -3,9 +3,10 @@
 //! Solve the challenges yourself! Level 1's shipped flow is the example
 //! of how to interact with the Solana harness.
 
-use ctf::solana::ackee::{level_1, level_3, level_4, level_5};
+use ctf::solana::ackee::{level_1, level_2, level_3, level_4, level_5};
 
 pub use ancient_vault_answer::check_ancient_vault_answer;
+pub use monster_battle_answer::check_monster_battle_answer;
 
 /// How a typed Ackee submission is stored locally.
 pub trait AnswerPayload: Sized {
@@ -72,6 +73,11 @@ impl AnswerLevel for level_1::Target {
     type Answer = [String; 2];
 }
 
+impl AnswerLevel for level_2::Target {
+    const NUMBER: u8 = 2;
+    type Answer = String;
+}
+
 impl AnswerLevel for level_3::Target {
     const NUMBER: u8 = 3;
     type Answer = String;
@@ -95,6 +101,7 @@ macro_rules! submit_answer {
 }
 
 mod ancient_vault_answer;
+mod monster_battle_answer;
 
 pub mod hack1_ancient_vault;
 pub mod hack2_monster_battle;

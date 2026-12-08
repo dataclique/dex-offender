@@ -54,11 +54,11 @@ callback:
 
 - Level 1: `submit_answer!([first, second])?`, with two `String` values in
   order. The runner requires a matching submission and the on-chain objective.
-- Levels 3–5: `submit_answer!(secret)?`, with a `String` or `&str`.
+- Levels 2-5: `submit_answer!(secret)?`, with a `String` or `&str`.
 
-The scaffold's `Target` type determines the answer type. The runner checks the
-submission on the same run and keeps it for future runs. Level 2 uses its
-on-chain completion check.
+The scaffold's `Target` type determines the answer type. The runner requires a
+matching submission and the on-chain objective, checks on the same run, and
+keeps the submission for future runs.
 
 Levels that need you to co-sign with setup identities (level 2's two explorer
 users, level 3's faction authority) expose them on the level's target. A level

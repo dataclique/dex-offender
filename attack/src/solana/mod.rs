@@ -102,7 +102,7 @@ fn player_answer_in(dir: &Path, level: u8) -> Option<String> {
 
 fn submit_answer_in(dir: &Path, level: u8, answer: &str) -> eyre::Result<()> {
     ensure!(
-        matches!(level, 1 | 3..=5),
+        matches!(level, 1..=5),
         "Ackee level {level} does not accept answers"
     );
     let answer = answer.trim_end_matches(['\r', '\n']);
@@ -156,6 +156,15 @@ mod tests {
     }
 
     #[test]
+    fn every_ackee_level_accepts_submissions() -> eyre::Result<()> {
+        let temp = tempfile::tempdir()?;
+        for level in 1..=5 {
+            submit_answer_in(temp.path(), level, "synthetic answer")?;
+        }
+        Ok(())
+    }
+
+    #[test]
     fn empty_submission_preserves_the_previous_answer() -> eyre::Result<()> {
         let temp = tempfile::tempdir()?;
         let dir = temp.path();
@@ -171,7 +180,7 @@ mod tests {
         let temp = tempfile::tempdir()?;
         let dir = temp.path().join("answers");
 
-        assert!(submit_answer_in(&dir, 2, "synthetic answer").is_err());
+        assert!(submit_answer_in(&dir, 6, "synthetic answer").is_err());
         assert!(!dir.exists());
         Ok(())
     }

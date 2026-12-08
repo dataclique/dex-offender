@@ -25,6 +25,7 @@ pub async fn attack(
     target: &Target,
     offender: &ctf::solana::SolActor,
 ) -> eyre::Result<()> {
+    // Once you have the answer: submit_answer!(secret)?;
     // TODO: exploit the level
     let _ = (target, offender);
     Ok(())

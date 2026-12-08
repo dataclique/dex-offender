@@ -14,7 +14,9 @@
 use alloy::providers::Provider;
 use attack::ethereum::{damn_vulnerable_defi as dvd, ethernaut, paradigm_2023};
 use attack::hints;
-use attack::solana::ackee::check_ancient_vault_answer;
+use attack::solana::ackee::{
+    check_ancient_vault_answer, check_monster_battle_answer,
+};
 use clap::Parser;
 use ctf::{Exploit, Level, Roles};
 
@@ -541,9 +543,16 @@ async fn solana_track() -> eyre::Result<()> {
     play!(
         "Ackee 2 — Monster Battle",
         async { level_2::Target::from_rpc(rpc, &actors.level_2).await },
-        |target: level_2::Target| async move { target.check_rpc(rpc).await },
+        |target: level_2::Target| async move {
+            check_monster_battle_answer(
+                &target,
+                rpc,
+                level_2::Target::player_answer().as_deref(),
+            )
+            .await
+        },
         hack2_monster_battle::attack,
-        None::<&str>
+        answer_hint
     );
 
     play!(
@@ -735,6 +744,31 @@ mod tests {
         let rpc =
             RpcClient::new_mock_with_mocks("succeeds".to_owned(), responses);
         assert!(!check_ancient_vault_answer(&target, &rpc, None).await?);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn ackee_two_does_not_advance_without_a_submission()
+    -> eyre::Result<()> {
+        use ctf::solana::ackee::level_2;
+        use solana_rpc_client::nonblocking::rpc_client::RpcClient;
+        use std::sync::Arc;
+
+        let program_id = level_2::PROGRAM_ID.parse()?;
+        let user1 = Arc::new(solana_sdk::signature::Keypair::new());
+        let user2 = Arc::new(solana_sdk::signature::Keypair::new());
+        let target = level_2::Target {
+            program_id,
+            explorer1: solana_sdk::pubkey::Pubkey::new_unique(),
+            explorer2: solana_sdk::pubkey::Pubkey::new_unique(),
+            user1,
+            user2,
+        };
+        let rpc = RpcClient::new_mock("succeeds".to_owned());
+        assert!(!check_monster_battle_answer(&target, &rpc, None).await?);
+        assert!(
+            !check_monster_battle_answer(&target, &rpc, Some("wrong")).await?
+        );
         Ok(())
     }
 
