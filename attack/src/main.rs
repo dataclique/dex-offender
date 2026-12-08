@@ -62,8 +62,11 @@ async fn attempt<E: Exploit>(
 }
 
 /// First line only: full RPC error chains are noise in the status list.
-fn first_line(message: &str) -> &str {
-    message.lines().next().unwrap_or("unknown error")
+/// The text printed for a failed level: the whole error, never only its
+/// first line, because the program's logs follow it.
+fn failure_text(message: &str) -> String {
+    let text = message.trim_end_matches(['\r', '\n']);
+    if text.is_empty() { "unknown error".to_owned() } else { text.to_owned() }
 }
 
 /// The chain must actually contain the contracts the saved board points
@@ -384,7 +387,7 @@ async fn play_level<E: Exploit>(
         Outcome::Uncheckable(reason) => {
             println!(
                 "{RED}! {label} — cannot check: {}{RESET}",
-                first_line(&reason)
+                failure_text(&reason)
             );
             println!("{YELLOW}Blocked at: {label}{RESET}");
             println!("{BOLD}Progress: {solved}/{TOTAL} solved{RESET}");
@@ -393,7 +396,7 @@ async fn play_level<E: Exploit>(
         Outcome::Failed(reason) => {
             println!(
                 "{RED}! {label} — attack failed: {}{RESET}",
-                first_line(&reason)
+                failure_text(&reason)
             );
             println!("{YELLOW}Next up: {label}{RESET}");
             println!("{BOLD}Progress: {solved}/{TOTAL} solved{RESET}");
@@ -503,7 +506,7 @@ async fn solana_track() -> eyre::Result<()> {
                 Outcome::Uncheckable(reason) => {
                     println!(
                         "{RED}! {label} — cannot check: {}{RESET}",
-                        first_line(&reason)
+                        failure_text(&reason)
                     );
                     println!("{YELLOW}Blocked at: {label}{RESET}");
                     println!("{BOLD}Progress: {solved}/5 solved{RESET}");
@@ -512,7 +515,7 @@ async fn solana_track() -> eyre::Result<()> {
                 Outcome::Failed(reason) => {
                     println!(
                         "{RED}! {label} — attack failed: {}{RESET}",
-                        first_line(&reason)
+                        failure_text(&reason)
                     );
                     println!("\n{BOLD}Next up:{RESET} {label}");
                     println!("{BOLD}Progress: {solved}/5 solved{RESET}");
@@ -733,6 +736,19 @@ mod tests {
             RpcClient::new_mock_with_mocks("succeeds".to_owned(), responses);
         assert!(!check_ancient_vault_answer(&target, &rpc, None).await?);
         Ok(())
+    }
+
+    #[test]
+    fn failure_text_keeps_every_error_line() {
+        let text = failure_text(
+            "simulation failed: custom program error: 0x0: 2 log messages:\nlog one\nlog two",
+        );
+        assert_eq!(
+            text,
+            "simulation failed: custom program error: 0x0: 2 log messages:\nlog one\nlog two"
+        );
+        assert_eq!(failure_text(""), "unknown error");
+        assert_eq!(failure_text("single line\n"), "single line");
     }
 
     struct OwnedAnvil {
