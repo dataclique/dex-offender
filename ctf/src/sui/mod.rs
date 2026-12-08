@@ -279,8 +279,43 @@ pub struct PublishOutcome {
 /// One created object from publish effects.
 #[derive(Debug, Clone)]
 pub struct CreatedObject {
+    /// Object id as a `0x`-prefixed hex string.
     pub id: String,
+    /// Proto `owner::OwnerKind` value from the transaction effects.
+    /// `Unknown` (0) when the object carries no owner, which is how the
+    /// immutable package appears.
     pub owner_kind: i32,
+}
+
+/// Which created objects can be the published package.
+///
+/// The effects carry no type for created objects and the package has no
+/// owner, so the candidates are the created objects without one.
+#[derive(Debug, PartialEq)]
+enum PackageChoice {
+    /// Exactly one created object has no owner.
+    Known(String),
+    /// No created object lacks an owner.
+    Missing,
+    /// More than one lacks an owner; the chain must say which is a package.
+    Candidates(Vec<String>),
+}
+
+fn package_candidates(created: &[CreatedObject]) -> PackageChoice {
+    use sui_rpc::proto::sui::rpc::v2::owner::OwnerKind;
+    let mut unowned = created
+        .iter()
+        .filter(|object| object.owner_kind == OwnerKind::Unknown as i32)
+        .map(|object| object.id.clone());
+    let Some(first) = unowned.next() else {
+        return PackageChoice::Missing;
+    };
+    let rest: Vec<String> = unowned.collect();
+    if rest.is_empty() {
+        PackageChoice::Known(first)
+    } else {
+        PackageChoice::Candidates(std::iter::once(first).chain(rest).collect())
+    }
 }
 
 impl PublishOutcome {
@@ -496,6 +531,57 @@ impl SuiLocalnet {
         Ok((localnet, roles))
     }
 
+    /// The candidate that the chain reports as a package object.
+    async fn package_among(
+        &self,
+        candidates: &[String],
+        created: &[CreatedObject],
+    ) -> eyre::Result<String> {
+        use sui_rpc::field::{FieldMask, FieldMaskUtil};
+        use sui_rpc::proto::sui::rpc::v2::GetObjectRequest;
+
+        let deadline =
+            std::time::Instant::now() + std::time::Duration::from_secs(30);
+        loop {
+            let mut client = self.client();
+            let mut ledger = client.ledger_client();
+            for id in candidates {
+                let mut request = GetObjectRequest::const_default();
+                request.object_id = Some(id.clone());
+                request.read_mask =
+                    Some(FieldMask::from_paths(["bcs.value".to_string()]));
+                let Ok(response) = ledger.get_object(request).await else {
+                    continue;
+                };
+                let Some(raw) = response
+                    .into_inner()
+                    .object
+                    .and_then(|object| object.bcs)
+                    .and_then(|bcs| bcs.value)
+                else {
+                    continue;
+                };
+                let envelope: sui_sdk_types::Object = bcs::from_bytes(&raw)
+                    .map_err(|error| {
+                        eyre::eyre!(
+                            "deserialize created object {id}: {error:?}"
+                        )
+                    })?;
+                if matches!(
+                    envelope.data(),
+                    sui_sdk_types::ObjectData::Package(_)
+                ) {
+                    return Ok(id.clone());
+                }
+            }
+            eyre::ensure!(
+                std::time::Instant::now() < deadline,
+                "publish created no readable package among {candidates:?}; created: {created:?}"
+            );
+            tokio::time::sleep(std::time::Duration::from_millis(1000)).await;
+        }
+    }
+
     /// Publish compiled Move modules (bytecode) as a package from the
     /// given role's key. Signing uses the in-harness key through the
     /// official sui-crypto signer. Returns the package id plus every
@@ -508,7 +594,6 @@ impl SuiLocalnet {
         dependencies: Vec<Address>,
     ) -> eyre::Result<PublishOutcome> {
         use sui_rpc::proto::sui::rpc::v2::changed_object::IdOperation;
-        use sui_rpc::proto::sui::rpc::v2::owner::OwnerKind;
         use sui_rpc::proto::sui::rpc::v2::{
             ExecuteTransactionRequest, Transaction as ProtoTransaction,
         };
@@ -593,15 +678,17 @@ impl SuiLocalnet {
                 })
             })
             .collect();
-        let package = created
-            .iter()
-            .find(|object| object.owner_kind != OwnerKind::Address as i32)
-            .map(|object| object.id.clone())
-            .ok_or_else(|| {
-                eyre::eyre!(
+        let package = match package_candidates(&created) {
+            PackageChoice::Known(id) => id,
+            PackageChoice::Candidates(candidates) => {
+                self.package_among(&candidates, &created).await?
+            }
+            PackageChoice::Missing => {
+                return Err(eyre::eyre!(
                     "publish created no package object; created: {created:?}"
-                )
-            })?;
+                ));
+            }
+        };
         Ok(PublishOutcome { package, created })
     }
 
@@ -995,6 +1082,39 @@ mod tests {
 
         assert_eq!(outcome?, board);
         Ok(())
+    }
+
+    #[test]
+    fn package_candidates_are_the_created_objects_without_an_owner() {
+        use sui_rpc::proto::sui::rpc::v2::owner::OwnerKind;
+        let object = |id: &str, kind: OwnerKind| CreatedObject {
+            id: id.into(),
+            owner_kind: kind as i32,
+        };
+        // Observed on a live publish: shared init state, the package with
+        // no owner kind, and the address-owned UpgradeCap.
+        let created = [
+            object("shared", OwnerKind::Shared),
+            object("package", OwnerKind::Unknown),
+            object("cap", OwnerKind::Address),
+        ];
+        assert_eq!(
+            package_candidates(&created),
+            PackageChoice::Known("package".into())
+        );
+        assert_eq!(package_candidates(&created[..1]), PackageChoice::Missing);
+
+        // Observed on a live sabotage_arena publish: two created objects
+        // carry no owner, so ownership alone cannot name the package.
+        let ambiguous = [
+            object("package", OwnerKind::Unknown),
+            object("cap", OwnerKind::Address),
+            object("frozen", OwnerKind::Unknown),
+        ];
+        assert_eq!(
+            package_candidates(&ambiguous),
+            PackageChoice::Candidates(vec!["package".into(), "frozen".into()])
+        );
     }
 
     // -- attached localnet lifecycle -----------------------------------
