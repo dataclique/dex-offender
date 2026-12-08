@@ -25,6 +25,89 @@ for deployment and play:
 - [Solana](docs/solana.md)
 - [How the chain models compare](docs/chain-models.md)
 
+## Level status
+
+`owner commit` means a commit titled `solve ...` on `gleb/solutions` claims a
+solve. `repo` means a solution ships in the repository. Both are claims about
+the setup as it was at that commit. No level has a recorded run on the current
+setup, there is no automated solve check, and any row can hide a broken setup.
+Update the row in the commit that records a solve.
+
+### Ethereum
+
+| Level                                 | Solve claim  | Source                                                    |
+| ------------------------------------- | ------------ | --------------------------------------------------------- |
+| Ethernaut 1 Fallback                  | repo         | hack01_fallback.rs; historical claim in 93f9cd3           |
+| Ethernaut 2 Fallout                   | owner commit | gleb/solutions                                            |
+| Ethernaut 3 Coin Flip                 | owner commit | gleb/solutions                                            |
+| Ethernaut 4 Telephone                 | owner commit | gleb/solutions                                            |
+| Ethernaut 5 Token                     | owner commit | gleb/solutions                                            |
+| Ethernaut 6 Delegation                | owner commit | gleb/solutions                                            |
+| Ethernaut 7 Force                     | owner commit | gleb/solutions                                            |
+| Ethernaut 8 Vault                     | owner commit | gleb/solutions                                            |
+| Ethernaut 9 King                      | owner commit | gleb/solutions                                            |
+| Ethernaut 10 Re-entrancy              | owner commit | gleb/solutions                                            |
+| Ethernaut 11 Elevator                 | owner commit | gleb/solutions                                            |
+| Ethernaut 12 Privacy                  | owner commit | gleb/solutions                                            |
+| Ethernaut 13 GatekeeperOne            | owner commit | gleb/solutions                                            |
+| Ethernaut 14 GatekeeperTwo            | owner commit | gleb/solutions                                            |
+| Ethernaut 15 NaughtCoin               | owner commit | gleb/solutions                                            |
+| Ethernaut 16 Preservation             | owner commit | gleb/solutions                                            |
+| Ethernaut 17 Recovery                 | owner commit | gleb/solutions                                            |
+| Ethernaut 18 MagicNum                 | owner commit | gleb/solutions                                            |
+| Ethernaut 19 AlienCodex               | owner commit | gleb/solutions                                            |
+| Ethernaut 20 Denial                   | owner commit | gleb/solutions                                            |
+| Ethernaut 21 Shop                     | owner commit | gleb/solutions                                            |
+| Ethernaut 22 Dex                      | owner commit | gleb/solutions                                            |
+| Ethernaut 23 DexTwo                   | owner commit | gleb/solutions                                            |
+| Ethernaut 24 PuzzleWallet             | owner commit | gleb/solutions                                            |
+| Ethernaut 25 Motorbike                | none         | owner commit reports the chain setup blocks it (EIP-6780) |
+| Ethernaut 26 DoubleEntryPoint         | owner commit | gleb/solutions                                            |
+| Ethernaut 27 GoodSamaritan            | none         |                                                           |
+| Ethernaut 28 GatekeeperThree          | none         |                                                           |
+| Ethernaut 29 Switch                   | none         |                                                           |
+| Ethernaut 30 HigherOrder              | none         |                                                           |
+| Ethernaut 31 Stake                    | none         |                                                           |
+| Ethernaut 32 Impersonator             | none         |                                                           |
+| Ethernaut 33 Magic Animal Carousel    | none         |                                                           |
+| Ethernaut 34 Bet House                | none         |                                                           |
+| Ethernaut 35 Elliptic Token           | none         |                                                           |
+| Ethernaut 36 Cashback                 | none         |                                                           |
+| Ethernaut 37 Impersonator Two         | none         |                                                           |
+| Ethernaut 38 UniqueNFT                | none         |                                                           |
+| Ethernaut 39 Forger                   | none         |                                                           |
+| Ethernaut 40 NotOptimisticPortal      | none         |                                                           |
+| Paradigm 2023 Hello World             | none         |                                                           |
+| Damn Vulnerable DeFi 1 Unstoppable    | none         |                                                           |
+| Damn Vulnerable DeFi 2 Naive Receiver | none         |                                                           |
+| Damn Vulnerable DeFi 3 Truster        | none         |                                                           |
+| Damn Vulnerable DeFi 4 Side Entrance  | none         |                                                           |
+| Damn Vulnerable DeFi 5 The Rewarder   | none         |                                                           |
+| Damn Vulnerable DeFi 6 Selfie         | none         |                                                           |
+| Damn Vulnerable DeFi 7 Compromised    | none         |                                                           |
+| Damn Vulnerable DeFi 8 Puppet         | none         |                                                           |
+| Damn Vulnerable DeFi 9 PuppetV2       | none         |                                                           |
+| Damn Vulnerable DeFi 10 FreeRider     | none         |                                                           |
+| Damn Vulnerable DeFi 11 Backdoor      | none         |                                                           |
+| Damn Vulnerable DeFi 12 Climber       | none         |                                                           |
+| Damn Vulnerable DeFi 13 Wallet Mining | none         |                                                           |
+| Damn Vulnerable DeFi 14 PuppetV3      | none         |                                                           |
+| Damn Vulnerable DeFi 15 ABI Smuggling | none         |                                                           |
+| Damn Vulnerable DeFi 16 Shards        | none         |                                                           |
+
+### Solana
+
+| Level                   | Solve claim  | Source                                              |
+| ----------------------- | ------------ | --------------------------------------------------- |
+| Ackee 1 Ancient Vault   | owner commit | gleb/solutions; predates the answer gate in a912851 |
+| Ackee 2 Monster Battle  | none         |                                                     |
+| Ackee 3 Hidden Faction  | none         |                                                     |
+| Ackee 4 Vesting         | none         |                                                     |
+| Ackee 5 Guardian Escrow | none         |                                                     |
+
+Ackee 1 now also needs a verified `submit_answer!`; see
+[the Solana guide](docs/solana.md#playing).
+
 ## Build checks
 
 ```sh
