@@ -4,18 +4,13 @@
 //! genesis-funded role through the pure-SDK path (builder + in-harness
 //! signing + gRPC execution), read the package object back, persist the
 //! board through the ctfs.json state shape, and tear the localnet down.
-//! Skips without SUI_LOCALNET_TEST.
+//! Needs the dev-shell `sui` binary.
 
 use ctf::sui::{SmokeTarget, SuiBoard, SuiLocalnet};
 use sui_sdk_types::Address;
 
 #[tokio::test]
 async fn publish_object_read_and_state_round_trip() {
-    if std::env::var("SUI_LOCALNET_TEST").is_err() {
-        eprintln!("SUI_LOCALNET_TEST not set; skipping smoke test");
-        return;
-    }
-
     let (localnet, roles) =
         SuiLocalnet::start_with_roles().await.expect("localnet with roles");
 

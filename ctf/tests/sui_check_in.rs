@@ -2,18 +2,13 @@
 
 //! lets-ctf check_in live deployment: publish the pinned package,
 //! locate the shared FlagString from init, verify the fresh level
-//! reads unsolved (ture_num == 0). Gated on SUI_LOCALNET_TEST.
+//! reads unsolved (ture_num == 0).
 
 use ctf::sui::SuiLocalnet;
 use ctf::sui::lets_ctf::check_in;
 
 #[tokio::test]
 async fn deploys_check_in_unsolved() {
-    if std::env::var("SUI_LOCALNET_TEST").is_err() {
-        eprintln!("SUI_LOCALNET_TEST not set; skipping check_in live test");
-        return;
-    }
-
     let (localnet, roles) =
         SuiLocalnet::start_with_roles().await.expect("localnet with roles");
     let result = {

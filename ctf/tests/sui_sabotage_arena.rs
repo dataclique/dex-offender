@@ -35,12 +35,6 @@ fn fresh_state_parses_ten() {
 
 #[tokio::test]
 async fn deploys_sabotage_arena_unsolved() {
-    if std::env::var("SUI_LOCALNET_TEST").is_err() {
-        eprintln!(
-            "SUI_LOCALNET_TEST not set; skipping sabotage_arena live test"
-        );
-        return;
-    }
     use ctf::sui::SuiLocalnet;
     use ctf::sui::mysten_ctf::sabotage_arena;
 

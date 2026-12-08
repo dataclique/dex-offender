@@ -105,10 +105,6 @@ fn print_stablecoin_referenced_identifiers() {
 
 #[tokio::test]
 async fn deploys_lootboxes_unsolved() {
-    if std::env::var("SUI_LOCALNET_TEST").is_err() {
-        eprintln!("SUI_LOCALNET_TEST not set; skipping lootboxes live test");
-        return;
-    }
     use ctf::sui::SuiLocalnet;
     use ctf::sui::mysten_ctf::lootboxes;
 

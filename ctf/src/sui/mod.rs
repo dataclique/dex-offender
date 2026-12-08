@@ -8,8 +8,8 @@
 //! secret-bearing output. The localnet runs the official `sui` CLI as a
 //! child process with everything under `.tmp/sui-localnet-<run>` (git-ignored,
 //! exclusively owned). Reads go through the official SDK's gRPC client.
-//! Set `SUI_LOCALNET_TEST=1` (plus `SUI_BIN` when needed) to run the
-//! live lifecycle tests.
+//! The live lifecycle tests always run: they need the dev-shell `sui`
+//! binary (or `SUI_BIN`).
 
 use blake2::Blake2bVar;
 use blake2::digest::{Update, VariableOutput};
