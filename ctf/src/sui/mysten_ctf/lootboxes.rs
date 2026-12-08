@@ -186,8 +186,13 @@ pub async fn set_up(
         modules.push(crate::sui::zero_self_address(&prepared)?);
     }
 
-    // 4) publish the level package
-    let level_deps = FRAMEWORK_DEPS.iter().copied().chain([usdc]).collect();
+    // 4) publish the level package. The chain requires the dependencies'
+    //    whole closure, not only the packages the level links to directly.
+    let level_deps = FRAMEWORK_DEPS
+        .iter()
+        .copied()
+        .chain([sui_ext, stablecoin, usdc])
+        .collect();
     let outcome: PublishOutcome =
         localnet.publish(&roles.deployer, modules, level_deps).await?;
     Ok(Target { package: Address::from_hex(&outcome.package)?, usdc })
