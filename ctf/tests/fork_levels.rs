@@ -8,7 +8,9 @@
 //! reported the historical state unavailable, flashbots reported insufficient
 //! changesets (available from 26579738), drpc and merkle rate-limited the
 //! request, blockpi required an API key, and publicnode's Anvil did not start
-//! at that block.
+//! at that block. On 2026-12-09 `https://eth-mainnet.public.blastapi.io`
+//! served that block and the test passed. Free endpoints rate-limit several
+//! concurrent Anvils, so run this suite with `-- --test-threads=1`.
 
 use std::time::Duration;
 
