@@ -17,6 +17,9 @@ async fn main() -> eyre::Result<()> {
     let args = std::env::args().skip(1).collect::<Vec<_>>();
     let chain =
         parse_chain(&args.iter().map(String::as_str).collect::<Vec<_>>())?;
+    if matches!(chain, Chain::SolanaReset) {
+        return reset_level_one().await;
+    }
     if matches!(chain, Chain::Ethereum | Chain::All) {
         deploy_ethereum().await?;
     }
@@ -50,6 +53,25 @@ async fn deploy_solana() -> eyre::Result<()> {
     )
     .await?;
     println!("Ackee levels 1-5 ready. Play with: cargo run");
+    Ok(())
+}
+
+/// Clear Ancient Vault's on-chain state. A wrong `access_vault` attempt
+/// creates the vault account and every later attempt fails, so the level
+/// needs a reset on the persistent chain.
+async fn reset_level_one() -> eyre::Result<()> {
+    let url = ctf::solana::rpc::rpc_url()?;
+    let offender = ctf::solana::SolActor::from_file(
+        &url,
+        ctf::solana::rpc::keypair_path(),
+    )?;
+    let rpc = offender.rpc_client();
+    let target = ctf::solana::ackee::level_1::Target::from_rpc(rpc).await?;
+    ctf::solana::rpc::reset_account(rpc, &target.vault_pda()).await?;
+    println!(
+        "Ancient Vault state cleared at {}; the level can be attempted again.",
+        target.vault_pda()
+    );
     Ok(())
 }
 
@@ -162,11 +184,13 @@ async fn deploy_ethereum() -> eyre::Result<()> {
     Ok(())
 }
 
-/// Which chains a deployment run covers; the default is both.
+/// What a deployment run covers; the default is every chain.
 enum Chain {
     All,
     Ethereum,
     Solana,
+    /// Clear Ancient Vault's state so level 1 can be attempted again.
+    SolanaReset,
 }
 
 fn parse_chain(args: &[&str]) -> eyre::Result<Chain> {
@@ -189,8 +213,9 @@ fn parse_chain(args: &[&str]) -> eyre::Result<Chain> {
     match chain {
         "ethereum" => Ok(Chain::Ethereum),
         "solana" => Ok(Chain::Solana),
+        "solana-reset" => Ok(Chain::SolanaReset),
         other => Err(eyre!(
-            "unknown chain {other:?}; use ethereum, solana, or no flag for both"
+            "unknown target {other:?}; use ethereum, solana, solana-reset, or no flag for both chains"
         )),
     }
 }
@@ -449,6 +474,7 @@ mod tests {
     fn chain_arguments_select_one_chain() -> eyre::Result<()> {
         assert!(matches!(parse_chain(&["ethereum"])?, Chain::Ethereum));
         assert!(matches!(parse_chain(&["solana"])?, Chain::Solana));
+        assert!(matches!(parse_chain(&["solana-reset"])?, Chain::SolanaReset));
         assert!(matches!(
             parse_chain(&["--chain", "ethereum"])?,
             Chain::Ethereum

@@ -527,6 +527,18 @@ async fn solana_track() -> eyre::Result<()> {
         }};
     }
 
+    // A wrong access_vault attempt creates the vault and blocks every later
+    // one, so say how to clear it whenever the vault exists without a solve.
+    if let Ok(target) = level_1::Target::from_rpc(rpc).await
+        && target.check_rpc(rpc).await.unwrap_or(false)
+        && !level_1::Target::typed_player_answer()
+            .is_ok_and(|answer| answer.is_some())
+    {
+        println!(
+            "{YELLOW}Ancient Vault already holds an earlier attempt. If it used a wrong pin, clear it with:\n  cargo run -p ctf --bin deploy_levels -- solana-reset{RESET}"
+        );
+    }
+
     play!(
         "Ackee 1 — Ancient Vault",
         async { level_1::Target::from_rpc(rpc).await },

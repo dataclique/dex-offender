@@ -60,6 +60,11 @@ The scaffold's `Target` type determines the answer type. The runner requires a
 matching submission and the on-chain objective, checks on the same run, and
 keeps the submission for future runs.
 
+A wrong `access_vault` attempt on level 1 still creates the vault account, and
+every later attempt fails against it. Clear it with
+`cargo run -p ctf --bin deploy_levels -- solana-reset`; nothing else on the
+chain is touched.
+
 Levels that need you to co-sign with setup identities (level 2's two explorer
 users, level 3's faction authority) expose them on the level's target. A level
 whose setup could not complete prints `Blocked at:` with the reason.
