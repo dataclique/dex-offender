@@ -7,7 +7,15 @@ use solana_rpc_client::nonblocking::rpc_client::RpcClient;
 use solana_sdk::pubkey::Pubkey;
 use std::sync::Arc;
 
+use super::answers::{Check, Pending};
+use solana_sdk::hash::hashv;
+
 pub const PROGRAM_ID: &str = "7u6UPvrh9stwx6ApoYPyvn62ScvQtUc3fJgMQXKvbViK";
+
+/// Public commitment from the next level's verification predicate: level 2
+/// accepts this pair of secrets in `init_explorer`.
+const LEVEL_TWO_COMMITMENT: &str =
+    "497HQPU19duDXfWTFvXb2PZNCgnMcGRqLxuLXjWNkkii";
 
 #[derive(Debug, Clone)]
 pub struct Target {
@@ -39,6 +47,39 @@ impl Target {
         Ok(account.is_some_and(|account| account.owner == self.program_id))
     }
 
+    /// Check the submitted pair of answers and the current chain objective.
+    ///
+    /// The pair is verified against the public commitment that level 2's
+    /// `init_explorer` applies to the same two secrets, so no plaintext of
+    /// the answers lives in this repository.
+    pub async fn check_answer(
+        &self,
+        rpc: &RpcClient,
+        answer: Option<&[String; 2]>,
+    ) -> eyre::Result<Check> {
+        match answer {
+            None => Ok(Check::Pending(Pending::NoSubmission)),
+            Some(answer)
+                if hashv(&[answer[0].as_bytes(), answer[1].as_bytes()])
+                    .to_string()
+                    != LEVEL_TWO_COMMITMENT =>
+            {
+                Ok(Check::Pending(Pending::Rejected))
+            }
+            Some(_) => self.objective(rpc).await,
+        }
+    }
+
+    /// The chain objective once the answer is accepted: the vault account
+    /// exists and is owned by the level program.
+    async fn objective(&self, rpc: &RpcClient) -> eyre::Result<Check> {
+        Ok(if self.check_rpc(rpc).await? {
+            Check::Complete
+        } else {
+            Check::Pending(Pending::Objective)
+        })
+    }
+
     pub fn set_up(
         chain: &Arc<dyn SolChain>,
         _roles: &SolRoles,
@@ -63,5 +104,62 @@ impl Target {
         // Check that the vault account has been accessed (state changed)
         let vault = self.vault_pda();
         chain.get_account(&vault).is_some()
+    }
+}
+
+#[cfg(test)]
+mod answer_tests {
+    use super::{Check, PROGRAM_ID, Pending, Target};
+    use solana_rpc_client::nonblocking::rpc_client::{Mocks, RpcClient};
+    use solana_rpc_client_api::request::RpcRequest;
+
+    fn client_with_vault_owned_by(owner: Option<&str>) -> RpcClient {
+        let mut mocks = Mocks::new();
+        mocks.insert(
+            RpcRequest::GetAccountInfo,
+            serde_json::json!({
+                "context": {"slot": 1},
+                "value": owner.map(|owner| serde_json::json!({
+                    "owner": owner,
+                    "lamports": 1,
+                    "data": ["", "base64"],
+                    "executable": false,
+                    "rentEpoch": 0
+                }))
+            }),
+        );
+        RpcClient::new_mock_with_mocks("succeeds".to_owned(), mocks)
+    }
+
+    #[tokio::test]
+    async fn tells_a_missing_answer_from_a_rejected_one() -> eyre::Result<()> {
+        let target = Target { program_id: PROGRAM_ID.parse()? };
+        let rpc =
+            client_with_vault_owned_by(Some(&target.program_id.to_string()));
+        assert_eq!(
+            target.check_answer(&rpc, None).await?,
+            Check::Pending(Pending::NoSubmission)
+        );
+        assert_eq!(
+            target
+                .check_answer(&rpc, Some(&["wrong".into(), "pair".into()]))
+                .await?,
+            Check::Pending(Pending::Rejected)
+        );
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn an_accepted_answer_needs_the_vault_on_chain() -> eyre::Result<()> {
+        let target = Target { program_id: PROGRAM_ID.parse()? };
+        let absent = client_with_vault_owned_by(None);
+        let present =
+            client_with_vault_owned_by(Some(&target.program_id.to_string()));
+        assert_eq!(
+            target.objective(&absent).await?,
+            Check::Pending(Pending::Objective)
+        );
+        assert_eq!(target.objective(&present).await?, Check::Complete);
+        Ok(())
     }
 }

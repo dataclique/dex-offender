@@ -23,7 +23,15 @@ use solana_sdk::{
 };
 use std::sync::Arc;
 
+use super::answers::{Check, Pending};
+use solana_sdk::hash::hash;
+
 pub const PROGRAM_ID: &str = "5pFB5g5WvBcL5fkaLY5Nz9cqEAxnkRPVgc3DCTKFY7uK";
+
+/// Public commitment from the next level's verification predicate: level 3
+/// accepts this secret in `show_faction_secret`.
+const LEVEL_THREE_COMMITMENT: &str =
+    "DBt7KP4YFHmEGKCqKVDdYDDaqLdYhd3CnqkEQpKWdrBT";
 
 pub use ackee_level_2_cpi::*;
 
@@ -132,5 +140,72 @@ impl Target {
         )
         .await
         .is_ok())
+    }
+
+    /// Check the submitted secret and the current chain objective.
+    ///
+    /// The secret is verified against the public commitment that level 3's
+    /// `show_faction_secret` applies to it, so no plaintext of the answer
+    /// lives in this repository.
+    pub async fn check_answer(
+        &self,
+        rpc: &RpcClient,
+        answer: Option<&str>,
+    ) -> eyre::Result<Check> {
+        match answer {
+            None => Ok(Check::Pending(Pending::NoSubmission)),
+            Some(answer)
+                if hash(answer.as_bytes()).to_string()
+                    != LEVEL_THREE_COMMITMENT =>
+            {
+                Ok(Check::Pending(Pending::Rejected))
+            }
+            Some(_) => self.objective(rpc).await,
+        }
+    }
+
+    /// The chain objective once the answer is accepted: `reveal_secret`
+    /// succeeds for both explorers.
+    async fn objective(&self, rpc: &RpcClient) -> eyre::Result<Check> {
+        Ok(if self.check_rpc(rpc).await? {
+            Check::Complete
+        } else {
+            Check::Pending(Pending::Objective)
+        })
+    }
+}
+
+#[cfg(test)]
+mod answer_tests {
+    use super::{Check, Pending};
+    use solana_rpc_client::nonblocking::rpc_client::RpcClient;
+    use solana_sdk::{pubkey::Pubkey, signature::Keypair};
+    use std::sync::Arc;
+
+    fn target() -> super::Target {
+        let user = || Arc::new(Keypair::new());
+        let program_id = super::PROGRAM_ID.parse().expect("program id parses");
+        super::Target {
+            explorer1: Pubkey::new_unique(),
+            explorer2: Pubkey::new_unique(),
+            program_id,
+            user1: user(),
+            user2: user(),
+        }
+    }
+
+    #[tokio::test]
+    async fn tells_a_missing_answer_from_a_rejected_one() -> eyre::Result<()> {
+        let target = target();
+        let rpc = RpcClient::new_mock("succeeds".to_owned());
+        assert_eq!(
+            target.check_answer(&rpc, None).await?,
+            Check::Pending(Pending::NoSubmission)
+        );
+        assert_eq!(
+            target.check_answer(&rpc, Some("wrong")).await?,
+            Check::Pending(Pending::Rejected)
+        );
+        Ok(())
     }
 }

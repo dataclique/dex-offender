@@ -14,9 +14,6 @@
 use alloy::providers::Provider;
 use attack::ethereum::{damn_vulnerable_defi as dvd, ethernaut, paradigm_2023};
 use attack::hints;
-use attack::solana::ackee::{
-    check_ancient_vault_answer, check_monster_battle_answer,
-};
 use clap::Parser;
 use ctf::{Exploit, Level, Roles};
 
@@ -33,6 +30,10 @@ enum Outcome {
     AlreadySolved,
     NewlySolved,
     Unsolved,
+    /// An answer is on file and the level's verifier rejects it.
+    Rejected,
+    /// The answer is accepted; the chain state is not there yet.
+    Objective,
     Uncheckable(String),
     Failed(String),
 }
@@ -386,6 +387,22 @@ async fn play_level<E: Exploit>(
             println!("{BOLD}Progress: {solved}/{TOTAL} solved{RESET}");
             false
         }
+        Outcome::Rejected => {
+            println!(
+                "{YELLOW}✗ {label} — the submitted answer was rejected{RESET}"
+            );
+            println!("\n{BOLD}Next up:{RESET} {label}");
+            println!("{BOLD}Progress: {solved}/{TOTAL} solved{RESET}");
+            false
+        }
+        Outcome::Objective => {
+            println!(
+                "{YELLOW}✗ {label} — answer accepted; the on-chain objective is not met yet{RESET}"
+            );
+            println!("\n{BOLD}Next up:{RESET} {label}");
+            println!("{BOLD}Progress: {solved}/{TOTAL} solved{RESET}");
+            false
+        }
         Outcome::Uncheckable(reason) => {
             println!(
                 "{RED}! {label} — cannot check: {}{RESET}",
@@ -435,11 +452,12 @@ async fn main() -> eyre::Result<()> {
 /// in order with the same outcome semantics as the Ethereum track.
 async fn solana_track() -> eyre::Result<()> {
     use attack::solana::ackee::{
-        AnswerLevel as _, hack1_ancient_vault, hack2_monster_battle,
-        hack3_hidden_faction, hack4_vesting, hack5_guardian_escrow,
+        hack1_ancient_vault, hack2_monster_battle, hack3_hidden_faction,
+        hack4_vesting, hack5_guardian_escrow,
     };
     use ctf::solana::ackee::{
-        self, level_1, level_2, level_3, level_4, level_5,
+        self, AnswerLevel as _, Check, Pending, level_1, level_2, level_3,
+        level_4, level_5,
     };
     use ctf::solana::{SolActor, rpc};
     use eyre::WrapErr as _;
@@ -470,15 +488,23 @@ async fn solana_track() -> eyre::Result<()> {
                         Err(error) => {
                             Outcome::Uncheckable(format!("{error:#}"))
                         }
-                        Ok(true) => Outcome::AlreadySolved,
-                        Ok(false) => match attack(&target, &offender).await {
+                        Ok(Check::Complete) => Outcome::AlreadySolved,
+                        Ok(_) => match attack(&target, &offender).await {
                             Err(error) => Outcome::Failed(format!("{error:#}")),
                             Ok(()) => match check(target.clone()).await {
                                 Err(error) => {
                                     Outcome::Uncheckable(format!("{error:#}"))
                                 }
-                                Ok(true) => Outcome::NewlySolved,
-                                Ok(false) => Outcome::Unsolved,
+                                Ok(Check::Complete) => Outcome::NewlySolved,
+                                Ok(Check::Pending(Pending::Rejected)) => {
+                                    Outcome::Rejected
+                                }
+                                Ok(Check::Pending(Pending::Objective)) => {
+                                    Outcome::Objective
+                                }
+                                Ok(Check::Pending(Pending::NoSubmission)) => {
+                                    Outcome::Unsolved
+                                }
                             },
                         },
                     }
@@ -503,6 +529,18 @@ async fn solana_track() -> eyre::Result<()> {
                     println!(
                         "{DIM}Progress: {solved}/5 enabled levels solved{RESET}"
                     );
+                    return Ok(());
+                }
+                Outcome::Rejected => {
+                    println!("{YELLOW}✗ {label} — the submitted answer was rejected{RESET}");
+                    println!("\n{BOLD}Next up:{RESET} {label}");
+                    println!("{BOLD}Progress: {solved}/5 solved{RESET}");
+                    return Ok(());
+                }
+                Outcome::Objective => {
+                    println!("{YELLOW}✗ {label} — answer accepted; the on-chain objective is not met yet{RESET}");
+                    println!("\n{BOLD}Next up:{RESET} {label}");
+                    println!("{BOLD}Progress: {solved}/5 solved{RESET}");
                     return Ok(());
                 }
                 Outcome::Uncheckable(reason) => {
@@ -544,7 +582,7 @@ async fn solana_track() -> eyre::Result<()> {
         async { level_1::Target::from_rpc(rpc).await },
         |target: level_1::Target| async move {
             let answer = level_1::Target::typed_player_answer()?;
-            check_ancient_vault_answer(&target, rpc, answer.as_ref()).await
+            target.check_answer(rpc, answer.as_ref()).await
         },
         hack1_ancient_vault::attack,
         Some(
@@ -556,12 +594,8 @@ async fn solana_track() -> eyre::Result<()> {
         "Ackee 2 — Monster Battle",
         async { level_2::Target::from_rpc(rpc, &actors.level_2).await },
         |target: level_2::Target| async move {
-            check_monster_battle_answer(
-                &target,
-                rpc,
-                level_2::Target::player_answer().as_deref(),
-            )
-            .await
+            let answer = level_2::Target::typed_player_answer()?;
+            target.check_answer(rpc, answer.as_deref()).await
         },
         hack2_monster_battle::attack,
         answer_hint
@@ -571,13 +605,18 @@ async fn solana_track() -> eyre::Result<()> {
         "Ackee 3 — Hidden Faction",
         async { level_3::Target::from_rpc(rpc, &actors.level_3).await },
         |target: level_3::Target| async move {
-            target
-                .check_rpc(
-                    rpc,
-                    hacker,
-                    level_3::Target::player_answer().as_deref(),
-                )
-                .await
+            eyre::Result::<Check>::Ok(
+                match level_3::Target::typed_player_answer()? {
+                    None => Check::Pending(Pending::NoSubmission),
+                    Some(secret) => {
+                        if target.check_rpc(rpc, hacker, Some(&secret)).await? {
+                            Check::Complete
+                        } else {
+                            Check::Pending(Pending::Rejected)
+                        }
+                    }
+                },
+            )
         },
         hack3_hidden_faction::attack,
         answer_hint
@@ -587,13 +626,18 @@ async fn solana_track() -> eyre::Result<()> {
         "Ackee 4 — Vesting",
         async { level_4::Target::from_rpc(rpc, &actors.level_4).await },
         |target: level_4::Target| async move {
-            target
-                .check_rpc(
-                    rpc,
-                    hacker,
-                    level_4::Target::player_answer().as_deref(),
-                )
-                .await
+            eyre::Result::<Check>::Ok(
+                match level_4::Target::typed_player_answer()? {
+                    None => Check::Pending(Pending::NoSubmission),
+                    Some(secret) => {
+                        if target.check_rpc(rpc, hacker, Some(&secret)).await? {
+                            Check::Complete
+                        } else {
+                            Check::Pending(Pending::Rejected)
+                        }
+                    }
+                },
+            )
         },
         hack4_vesting::attack,
         answer_hint
@@ -606,13 +650,18 @@ async fn solana_track() -> eyre::Result<()> {
                 .await
         },
         |target: level_5::Target| async move {
-            target
-                .check_rpc(
-                    rpc,
-                    hacker,
-                    level_5::Target::player_answer().as_deref(),
-                )
-                .await
+            eyre::Result::<Check>::Ok(
+                match level_5::Target::typed_player_answer()? {
+                    None => Check::Pending(Pending::NoSubmission),
+                    Some(secret) => {
+                        if target.check_rpc(rpc, hacker, Some(&secret)).await? {
+                            Check::Complete
+                        } else {
+                            Check::Pending(Pending::Rejected)
+                        }
+                    }
+                },
+            )
         },
         hack5_guardian_escrow::attack,
         answer_hint
@@ -729,60 +778,6 @@ mod tests {
         process::{Child, Command, Stdio},
         time::Duration,
     };
-
-    #[tokio::test]
-    async fn ackee_one_does_not_advance_without_a_submission()
-    -> eyre::Result<()> {
-        use ctf::solana::ackee::level_1;
-        use solana_rpc_client::nonblocking::rpc_client::{Mocks, RpcClient};
-        use solana_rpc_client_api::request::RpcRequest;
-
-        let target =
-            level_1::Target { program_id: level_1::PROGRAM_ID.parse()? };
-        let mut responses = Mocks::new();
-        responses.insert(
-            RpcRequest::GetAccountInfo,
-            serde_json::json!({
-                "context": {"slot": 1},
-                "value": {
-                    "owner": target.program_id.to_string(),
-                    "lamports": 1,
-                    "data": ["", "base64"],
-                    "executable": false,
-                    "rentEpoch": 0
-                }
-            }),
-        );
-        let rpc =
-            RpcClient::new_mock_with_mocks("succeeds".to_owned(), responses);
-        assert!(!check_ancient_vault_answer(&target, &rpc, None).await?);
-        Ok(())
-    }
-
-    #[tokio::test]
-    async fn ackee_two_does_not_advance_without_a_submission()
-    -> eyre::Result<()> {
-        use ctf::solana::ackee::level_2;
-        use solana_rpc_client::nonblocking::rpc_client::RpcClient;
-        use std::sync::Arc;
-
-        let program_id = level_2::PROGRAM_ID.parse()?;
-        let user1 = Arc::new(solana_sdk::signature::Keypair::new());
-        let user2 = Arc::new(solana_sdk::signature::Keypair::new());
-        let target = level_2::Target {
-            program_id,
-            explorer1: solana_sdk::pubkey::Pubkey::new_unique(),
-            explorer2: solana_sdk::pubkey::Pubkey::new_unique(),
-            user1,
-            user2,
-        };
-        let rpc = RpcClient::new_mock("succeeds".to_owned());
-        assert!(!check_monster_battle_answer(&target, &rpc, None).await?);
-        assert!(
-            !check_monster_battle_answer(&target, &rpc, Some("wrong")).await?
-        );
-        Ok(())
-    }
 
     #[test]
     fn failure_text_keeps_every_error_line() {

@@ -6,6 +6,9 @@
 //! and join instructions must be signed by setup-side keypairs across
 //! runs. Level 1 needs none: its vault PDA derives from the program id.
 
+pub use answers::{AnswerLevel, AnswerParts, AnswerPayload, Check, Pending};
+
+pub mod answers;
 pub mod level_1;
 pub mod level_2;
 pub mod level_3;
