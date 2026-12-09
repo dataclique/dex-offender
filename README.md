@@ -55,6 +55,11 @@ solve the harness accepts there may not satisfy upstream. The Paradigm levels
 need no comparison: their checks call each challenge's own on-chain
 `isSolved()`.
 
+The initial state of the 15 Damn Vulnerable DeFi levels other than Curvy Puppet
+was compared with each upstream test's setup constants on 2026-12-08: token
+supplies, pool and vault balances, reserves, prices and distribution amounts
+match.
+
 ### Ethereum
 
 | Level                                 | Solve claim  | Source                                                                 |
