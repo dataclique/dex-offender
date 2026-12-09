@@ -10,8 +10,9 @@ the last column says so.
   check reports unsolved on a fresh instance. Every non-fork Ethereum row below,
   Paradigm 2023 Hello World included (`hello_world_fresh`), is covered by
   `ethernaut_all_fresh` (40 tests), `ethernaut_fresh_checks` (8),
-  `dvd_all_fresh` (11) and `dvd_fresh_checks` (6), all green on 2026-12-09. CI
-  runs them on every push but has not run on this tree.
+  `dvd_all_fresh` (11) and `dvd_fresh_checks` (6), all green on 2026-12-09, plus
+  `paradigm_all_fresh` (34) for the levels the runner does not play. CI runs
+  them on every push but has not run on this tree.
 - **Check vs upstream**: the harness's completion check compared with the
   challenge's own predicate: `validateInstance` for Ethernaut, `_isSolved` for
   Damn Vulnerable DeFi, the on-chain `isSolved()` for Paradigm.
@@ -119,6 +120,39 @@ forks at block 20190356, deeper than any free public endpoint served on
 | mysten-ctf lootboxes      | yes, live localnet test | the offender owns a flag of the package's type, as the upstream README describes | none            |
 | mysten-ctf sabotage_arena | yes, live localnet test | fewer flags remain than at setup                                                 | none            |
 | mysten-ctf moving_window  | yes, live localnet test | the offender owns a flag of the package's type, as the upstream README describes | none            |
+
+## Levels set up but not played by the runner
+
+`deploy_levels` also deploys the Paradigm 2021, 2022 and 2023 suites and Damn
+Vulnerable DeFi's Withdrawal. None of them had a fresh-state check before
+2026-12-09, when `paradigm_all_fresh` was added; all of its 34 tests pass. Their
+completion checks call each challenge's own `isSolved()`, so the predicate
+comparison is by construction.
+
+| Suite                | Levels                                                                                                                                                                                       | Deploy + fresh                                                                    |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Paradigm 2021        | hello, babyrev, babysandbox, bank, bouncer, broker, farmer, jop, lockbox, market, rever, secure, swap, vault, yield_aggregator                                                               | yes, all 15, 2026-12-09                                                           |
+| Paradigm 2021        | upgrade                                                                                                                                                                                      | fork test, deploys and unsolved on 2026-12-08                                     |
+| Paradigm 2022        | fun_reversing_challenge, just_in_time, lockbox2, merkledrop, random, sourcecode, vanity                                                                                                      | yes, all 7, 2026-12-09                                                            |
+| Paradigm 2022        | electric_sheep, hint_finance, rescue, stealing_sats                                                                                                                                          | fork tests, deploy and unsolved on 2026-12-08                                     |
+| Paradigm 2023        | black_sheep, cosmic_radiation, dai_plus_plus, dragon_tyrant, dropper, enterprise_blockchain, free_real_estate, hopping_into_place, one_hundred_percent, skill_based_game, suspicious_charity | yes, all 11, 2026-12-09                                                           |
+| Paradigm 2023        | grains_of_sand                                                                                                                                                                               | fork test, deploys and unsolved on 2026-12-09                                     |
+| Paradigm 2023        | dodont                                                                                                                                                                                       | fork test deploys and reports unsolved on 2026-12-09, but the setup is incomplete |
+| Damn Vulnerable DeFi | withdrawal                                                                                                                                                                                   | yes, 2026-12-09                                                                   |
+
+Two findings from that run:
+
+- Dropper's check was wrong: it treated any score above zero as solved, but the
+  challenge is king-of-the-hill and a fresh instance holds the maximum score.
+  Fixed; the fresh test now passes.
+- DoDon't's setup is incomplete. The module deploys the challenge with the DVM
+  at the zero address and still carries its `TODO`. On a fork that reads as
+  unsolved only because the zero address itself holds WETH, which cannot be
+  drained, so the level is not solvable as set up. Upstream's deploy script
+  clones the DVM from a canonical template, initializes it and funds it; that
+  port is not done.
+
+None of these levels has a solve on record.
 
 ## What is not verified
 
