@@ -26,6 +26,52 @@ async fn main() -> eyre::Result<()> {
     if matches!(chain, Chain::Solana | Chain::All) {
         deploy_solana().await?;
     }
+    #[cfg(feature = "sui")]
+    if matches!(chain, Chain::SuiGenesis) {
+        return sui_genesis();
+    }
+    #[cfg(feature = "sui")]
+    if matches!(chain, Chain::Sui) {
+        deploy_sui().await?;
+    }
+    Ok(())
+}
+
+/// Create the persistent Sui network's genesis unless it already has one.
+#[cfg(feature = "sui")]
+fn sui_genesis() -> eyre::Result<()> {
+    let created = ctf::sui::deploy::ensure_genesis()?;
+    let dir = ctf::sui::deploy::state_dir().display().to_string();
+    if created {
+        println!(
+            "Sui network genesis created in {dir}; it pre-funds the persisted offender"
+        );
+    } else {
+        println!(
+            "Sui network genesis already present in {dir}; left untouched"
+        );
+    }
+    Ok(())
+}
+
+/// Deploy the Sui levels onto the running persistent localnet, keeping
+/// every level the chain still serves.
+#[cfg(feature = "sui")]
+async fn deploy_sui() -> eyre::Result<()> {
+    println!("Setting up Sui CTFs...");
+    let url = ctf::sui::deploy::rpc_url()?;
+    let report = ctf::sui::deploy::deploy_persistent(
+        std::path::Path::new("ctfs.json"),
+        &url,
+    )
+    .await?;
+    for name in &report.deployed {
+        println!("deployed {name}");
+    }
+    for name in &report.kept {
+        println!("kept {name} (already served by {url})");
+    }
+    println!("Sui levels ready on {url}; saved to ctfs.json under \"sui\"");
     Ok(())
 }
 
@@ -189,6 +235,12 @@ enum Chain {
     All,
     Ethereum,
     Solana,
+    /// Deploy the Sui levels onto the running persistent localnet.
+    #[cfg(feature = "sui")]
+    Sui,
+    /// Create the persistent Sui network's genesis once.
+    #[cfg(feature = "sui")]
+    SuiGenesis,
     /// Clear Ancient Vault's state so level 1 can be attempted again.
     SolanaReset,
 }
@@ -196,7 +248,7 @@ enum Chain {
 fn parse_chain(args: &[&str]) -> eyre::Result<Chain> {
     eyre::ensure!(
         args.len() <= 2,
-        "pass at most one chain: ethereum, solana, or none for both"
+        "pass at most one chain: ethereum, solana, sui, or none for both"
     );
     let chain = match args {
         [] => return Ok(Chain::All),
@@ -204,7 +256,7 @@ fn parse_chain(args: &[&str]) -> eyre::Result<Chain> {
         [flag, value] => {
             eyre::ensure!(
                 *flag == "--chain",
-                "pass at most one chain: ethereum, solana, or none for both"
+                "pass at most one chain: ethereum, solana, sui, or none for both"
             );
             *value
         }
@@ -214,6 +266,15 @@ fn parse_chain(args: &[&str]) -> eyre::Result<Chain> {
         "ethereum" => Ok(Chain::Ethereum),
         "solana" => Ok(Chain::Solana),
         "solana-reset" => Ok(Chain::SolanaReset),
+        #[cfg(feature = "sui")]
+        "sui" => Ok(Chain::Sui),
+        #[cfg(feature = "sui")]
+        "sui-genesis" => Ok(Chain::SuiGenesis),
+        #[cfg(feature = "sui")]
+        other => Err(eyre!(
+            "unknown target {other:?}; use ethereum, solana, solana-reset, sui, sui-genesis, or no flag for all chains"
+        )),
+        #[cfg(not(feature = "sui"))]
         other => Err(eyre!(
             "unknown target {other:?}; use ethereum, solana, solana-reset, or no flag for both chains"
         )),
@@ -475,6 +536,12 @@ mod tests {
         assert!(matches!(parse_chain(&["ethereum"])?, Chain::Ethereum));
         assert!(matches!(parse_chain(&["solana"])?, Chain::Solana));
         assert!(matches!(parse_chain(&["solana-reset"])?, Chain::SolanaReset));
+        #[cfg(feature = "sui")]
+        assert!(matches!(parse_chain(&["sui"])?, Chain::Sui));
+        #[cfg(feature = "sui")]
+        assert!(matches!(parse_chain(&["sui-genesis"])?, Chain::SuiGenesis));
+        #[cfg(feature = "sui")]
+        assert!(matches!(parse_chain(&["--chain", "sui"])?, Chain::Sui));
         assert!(matches!(
             parse_chain(&["--chain", "ethereum"])?,
             Chain::Ethereum

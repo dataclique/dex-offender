@@ -116,10 +116,12 @@
               scripts.watch-levels.exec = ''
                 set -e
                 track="$1"
+                features=""
                 case "$track" in
                   ethereum|solana) ;;
+                  sui) features="--features sui" ;;
                   *)
-                    echo "usage: watch-levels <ethereum|solana>" >&2
+                    echo "usage: watch-levels <ethereum|solana|sui>" >&2
                     exit 1
                     ;;
                 esac
@@ -127,7 +129,7 @@
                 cargo watch --poll --no-vcs-ignores --no-dot-ignores \
                   -w attack/src -w ctf/src \
                   -w Cargo.toml -w attack/Cargo.toml -w ctf/Cargo.toml \
-                  -x "run -- --track $track"
+                  -x "run $features -- --track $track"
               '';
 
               scripts.deploy-levels.exec = ''
@@ -138,12 +140,17 @@
               '';
 
               # https://devenv.sh/processes/ — `devenv up` starts the
-              # practice chains and runs the idempotent Solana level
-              # deployment once Surfpool is healthy. The Ethereum deploy
-              # stays behind the manual deploy-levels script above: it
-              # redeploys from scratch and overwrites state.json.
+              # practice chains and runs the idempotent Solana and Sui
+              # level deployments once their RPCs answer. The Ethereum
+              # deploy stays behind the manual deploy-levels script above:
+              # it redeploys from scratch and overwrites state.json.
               processes = {
                 anvil.exec = "anvil --state state.json --code-size-limit 50000";
+
+                # One-time genesis under .sui (pre-funds the persisted
+                # offender), then the network in the foreground. State,
+                # solved levels and the identity survive `devenv up`.
+                sui-localnet.exec = "nu ${./scripts/sui-persistent.nu}";
 
                 surfpool.exec = pkgs.lib.concatStringsSep " " [
                   "surfpool start --offline --no-deploy --no-tui --no-studio"

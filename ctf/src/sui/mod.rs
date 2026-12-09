@@ -188,7 +188,7 @@ fn stop_child(child: &mut Child, reason: &str) -> eyre::Result<()> {
 }
 
 /// The `sui` binary (dev-shell provided; overridable via SUI_BIN).
-fn sui_command() -> Command {
+pub(crate) fn sui_command() -> Command {
     let bin = std::env::var("SUI_BIN").unwrap_or_else(|_| "sui".into());
     Command::new(bin)
 }
@@ -212,7 +212,7 @@ fn scratch_path() -> eyre::Result<PathBuf> {
 /// section (right after the header line, preserving the dev account).
 /// Malformed templates (missing or duplicate `accounts:` headers)
 /// return a typed error instead of silently mis-funding.
-fn inject_accounts(
+pub(crate) fn inject_accounts(
     template: &str,
     accounts: &[Address],
 ) -> Result<String, GenesisTemplateError> {
@@ -617,6 +617,14 @@ impl SuiLocalnet {
         Ok(Some(object))
     }
 
+    /// Whether the chain currently serves `id` as a package object.
+    pub async fn serves_package(&self, id: &Address) -> eyre::Result<bool> {
+        Ok(matches!(
+            self.read_object(&id.to_string()).await?,
+            Some(object) if is_package(&object)
+        ))
+    }
+
     /// The candidate that the chain reports as a package object.
     async fn package_among(
         &self,
@@ -866,6 +874,7 @@ impl Drop for SuiLocalnet {
 // modules use the same shape as the other chains.
 pub use crate::level::{Exploit, Level};
 
+pub mod deploy;
 pub mod lets_ctf;
 pub mod mysten_ctf;
 
@@ -904,7 +913,7 @@ impl SuiBoard {
         )
     }
 
-    fn decode(text: &str) -> eyre::Result<Self> {
+    pub(crate) fn decode(text: &str) -> eyre::Result<Self> {
         let mut sections: serde_json::Map<String, serde_json::Value> =
             serde_json::from_str(text)?;
         match sections.remove("sui") {
@@ -932,7 +941,7 @@ fn offender_path() -> PathBuf {
 }
 
 /// Persistent Sui chain state directory (workspace-root anchored).
-fn sui_state_dir() -> PathBuf {
+pub(crate) fn sui_state_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../.sui/sui-localnet")
 }
 
