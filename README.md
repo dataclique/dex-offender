@@ -66,7 +66,9 @@ unchanged. UniqueNFT, Forger and NotOptimisticPortal have no upstream test file
 in the pinned checkout. Upstream's own setup-only test, `testInit`, passes for
 all 38 levels that have one (2026-12-08). Damn Vulnerable DeFi's
 `test_assertInitialState` passes for the 16 levels that need no fork
-(2026-12-09); the two fork-only ones need an archive node.
+(2026-12-09); the two fork-only ones need an archive node. Paradigm 2023 Hello
+World ships no test; the harness deploys it exactly as upstream does, with no
+constructor arguments, and its check is the challenge's own `isSolved()`.
 
 ### Ethereum
 
