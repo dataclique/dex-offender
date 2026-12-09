@@ -35,6 +35,14 @@ recorded solve on the current setup, there is no automated solve check, and any
 such row can hide a broken setup. Update the row in the commit that records a
 solve.
 
+A setup check means the level deployed on an isolated chain and its completion
+check reported unsolved on a fresh instance. It is not a solve. The Ethereum
+rows that need no fork passed that on 2026-12-08 through `ethernaut_all_fresh`,
+`ethernaut_fresh_checks`, `dvd_all_fresh` and `dvd_fresh_checks`, which CI runs
+on every push. The fork-only rows, PuppetV3 and Curvy Puppet, have fork tests
+that need an archive node; Curvy Puppet has no row here. The Ackee rows are
+covered by CI's isolated Surfpool test, last seen green on master at 2aa367a.
+
 ### Ethereum
 
 | Level                                 | Solve claim  | Source                                                                 |
