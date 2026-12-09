@@ -105,3 +105,51 @@ async fn deploys_curvy_puppet_on_fork() {
         "curvy puppet address must be real"
     );
 }
+
+/// The two Paradigm 2023 levels whose constructors or checks read mainnet
+/// state: on a fork of the latest state each must deploy and report unsolved.
+#[tokio::test]
+async fn deploys_dodont_and_grains_of_sand_unsolved_on_fork() {
+    use ctf::{
+        Level as _,
+        ethereum::paradigm_2023::{dodont, grains_of_sand},
+    };
+
+    let fork_url = std::env::var("FORK_URL").expect(
+        "FORK_URL must name a mainnet RPC to fork; this test cannot run without one",
+    );
+    let mut anvil = std::process::Command::new("anvil")
+        .args([
+            "--port",
+            "8907",
+            "--fork-url",
+            &fork_url,
+            "--hardfork",
+            "cancun",
+        ])
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .expect("spawn anvil");
+    wait_for_port(8907);
+
+    let result = {
+        let roles = Roles::new("http://127.0.0.1:8907").expect("roles");
+        async {
+            let dodont = dodont::Target::set_up(&roles).await?;
+            let grains = grains_of_sand::Target::set_up(&roles).await?;
+            let dodont_solved = dodont.check(&roles).await?;
+            let grains_solved = grains.check(&roles).await?;
+            Ok::<_, eyre::Report>((dodont_solved, grains_solved))
+        }
+        .await
+    };
+
+    anvil.kill().expect("kill anvil");
+    anvil.wait().expect("wait anvil");
+
+    let (dodont_solved, grains_solved) =
+        result.expect("dodont and grains of sand fork deployment");
+    assert!(!dodont_solved, "dodont must start unsolved");
+    assert!(!grains_solved, "grains of sand must start unsolved");
+}

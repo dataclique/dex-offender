@@ -99,7 +99,8 @@ jobs:
         run: |
           nix --accept-flake-config develop --impure -c cargo test -p ctf --locked \
             --test ethernaut_all_fresh --test ethernaut_fresh_checks \
-            --test dvd_all_fresh --test dvd_fresh_checks -- --test-threads=8
+            --test dvd_all_fresh --test dvd_fresh_checks \
+            --test paradigm_all_fresh -- --test-threads=8
 
       - name: Verify level deployment on both chains
         # Ethereum: deploy_levels spins its own owned, port-reserved

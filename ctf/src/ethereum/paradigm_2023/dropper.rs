@@ -3,7 +3,10 @@
 //! Claim the airdrop improperly.
 
 use crate::{Level, Roles, to_ether};
-use alloy::{primitives::Address, sol};
+use alloy::{
+    primitives::{Address, U256},
+    sol,
+};
 use async_trait::async_trait;
 
 sol!(
@@ -57,11 +60,13 @@ impl Level for Target {
         Ok(Target { address: addr })
     }
 
+    /// Solved once a `submit` lowered the gas score below its initial
+    /// maximum; a fresh instance holds the maximum, which is unsolved.
     async fn check(&self, roles: &Roles) -> eyre::Result<bool> {
         let provider = roles.provider();
         let contract = Challenge::new(self.address, provider.clone());
 
-        let solved = contract.getScore().call().await? > 0;
+        let solved = contract.getScore().call().await? < U256::MAX;
         Ok(solved)
     }
 }
