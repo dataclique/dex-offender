@@ -68,7 +68,11 @@ all 38 levels that have one (2026-12-08). Damn Vulnerable DeFi's
 `test_assertInitialState` passes for the 16 levels that need no fork
 (2026-12-09); the two fork-only ones need an archive node. Paradigm 2023 Hello
 World ships no test; the harness deploys it exactly as upstream does, with no
-constructor arguments, and its check is the challenge's own `isSolved()`.
+constructor arguments, and its check is the challenge's own `isSolved()`. The
+four Sui levels in the test suite check on-chain state: owning a flag of the
+package's type for lootboxes and moving_window, which is what their upstream
+READMEs describe; fewer flags remaining than at setup for sabotage_arena; and
+the shared counter above zero for check_in.
 
 ### Ethereum
 
