@@ -604,14 +604,20 @@ async fn solana_track() -> eyre::Result<()> {
     }
 
     // A wrong access_vault attempt creates the vault and blocks every later
-    // one, so say how to clear it whenever the vault exists without a solve.
+    // one. The level completes on the two secrets alone, so this only warns
+    // while the level is still open: the intended route is closed until the
+    // vault is cleared.
+    let level_one_complete = |target: &level_1::Target| {
+        level_1::Target::typed_player_answer().ok().flatten().is_some_and(
+            |answer| target.check_answer(Some(&answer)) == Check::Complete,
+        )
+    };
     if let Ok(target) = level_1::Target::from_rpc(rpc).await
         && target.check_rpc(rpc).await.unwrap_or(false)
-        && !level_1::Target::typed_player_answer()
-            .is_ok_and(|answer| answer.is_some())
+        && !level_one_complete(&target)
     {
         println!(
-            "{YELLOW}Ancient Vault already holds an earlier attempt. If it used a wrong pin, clear it with:\n  cargo run -p ctf --bin deploy_levels -- solana-reset{RESET}"
+            "{YELLOW}Ancient Vault already holds an earlier attempt, so access_vault cannot run again. To try it again, clear the vault with:\n  cargo run -p ctf --bin deploy_levels -- solana-reset{RESET}"
         );
     }
 
@@ -620,7 +626,7 @@ async fn solana_track() -> eyre::Result<()> {
         async { level_1::Target::from_rpc(rpc).await },
         |target: level_1::Target| async move {
             let answer = level_1::Target::typed_player_answer()?;
-            target.check_answer(rpc, answer.as_ref()).await
+            Ok::<_, eyre::Report>(target.check_answer(answer.as_ref()))
         },
         hack1_ancient_vault::attack,
         Some(
@@ -841,7 +847,7 @@ mod tests {
     #[test]
     fn an_accepted_answer_with_unmet_objective_says_so() {
         let (lines, counted, go_on) =
-            solana_status(&Outcome::Objective, "Ackee 1", None, 1);
+            solana_status(&Outcome::Objective, "Ackee 2", None, 1);
         let text = lines.join("\n");
         assert!(text.contains("answer accepted"), "{text}");
         assert!(text.contains("Progress: 1/5 solved"), "{text}");

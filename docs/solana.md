@@ -53,18 +53,20 @@ Progression is Ackee 1–5 in order. Submit answers inside the level's `attack()
 callback:
 
 - Level 1: `submit_answer!([first, second])?`, with two strings in either order;
-  each may be a literal or an owned `String`. The runner requires a matching
-  submission and the on-chain objective.
-- Levels 2-5: `submit_answer!(secret)?`, with a `String` or `&str`.
+  each may be a literal or an owned `String`. A matching pair completes the
+  level on its own; opening the vault on chain is the intended route to the
+  secrets, not a second requirement.
+- Levels 2-5: `submit_answer!(secret)?`, with a `String` or `&str`. These also
+  need the level's on-chain objective, and the runner names it when an accepted
+  answer arrives without it.
 
-The scaffold's `Target` type determines the answer type. The runner requires a
-matching submission and the on-chain objective, checks on the same run, and
-keeps the submission for future runs.
+The scaffold's `Target` type determines the answer type. The runner checks on
+the same run and keeps the submission for future runs.
 
 A wrong `access_vault` attempt on level 1 still creates the vault account, and
-every later attempt fails against it. Clear it with
-`cargo run -p ctf --bin deploy_levels -- solana-reset`; nothing else on the
-chain is touched.
+every later attempt fails against it. The runner says so when it finds one.
+Clear it with `cargo run -p ctf --bin deploy_levels -- solana-reset`; nothing
+else on the chain is touched.
 
 Levels that need you to co-sign with setup identities (level 2's two explorer
 users, level 3's faction authority) expose them on the level's target. A level

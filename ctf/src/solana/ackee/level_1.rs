@@ -48,6 +48,9 @@ impl Target {
         Ok(Self { program_id })
     }
 
+    /// Whether the AncientVault account exists and belongs to the level
+    /// program. The runner uses this only to recognise an earlier
+    /// `access_vault` attempt; it plays no part in completion.
     pub async fn check_rpc(&self, rpc: &RpcClient) -> eyre::Result<bool> {
         let account = rpc
             .get_account_with_commitment(&self.vault_pda(), rpc.commitment())
@@ -56,35 +59,32 @@ impl Target {
         Ok(account.is_some_and(|account| account.owner == self.program_id))
     }
 
-    /// Check the submitted pair of answers and the current chain objective.
+    /// Check the submitted pair of answers.
     ///
     /// The pair is verified against the public commitment that level 2's
     /// `init_explorer` applies to the same two secrets, so no plaintext of
-    /// the answers lives in this repository.
-    pub async fn check_answer(
-        &self,
-        rpc: &RpcClient,
-        answer: Option<&[String; 2]>,
-    ) -> eyre::Result<Check> {
-        match answer {
-            None => Ok(Check::Pending(Pending::NoSubmission)),
-            Some(answer)
-                if !matches_in_either_order(answer, LEVEL_TWO_COMMITMENT) =>
-            {
-                Ok(Check::Pending(Pending::Rejected))
-            }
-            Some(_) => self.objective(rpc).await,
-        }
+    /// the answers lives in this repository. The commitment is the whole
+    /// predicate: the vault account on chain is the intended route to the
+    /// secrets, not the level's completion, because a wrong `access_vault`
+    /// pin cannot be retried and must not brick a holder of both secrets.
+    pub fn check_answer(&self, answer: Option<&[String; 2]>) -> Check {
+        self.check_answer_against(answer, LEVEL_TWO_COMMITMENT)
     }
 
-    /// The chain objective once the answer is accepted: the vault account
-    /// exists and is owned by the level program.
-    async fn objective(&self, rpc: &RpcClient) -> eyre::Result<Check> {
-        Ok(if self.check_rpc(rpc).await? {
-            Check::Complete
-        } else {
-            Check::Pending(Pending::Objective)
-        })
+    /// `check_answer` against an explicit commitment, so tests can exercise
+    /// the accepted branch without a plaintext answer.
+    fn check_answer_against(
+        &self,
+        answer: Option<&[String; 2]>,
+        commitment: &str,
+    ) -> Check {
+        match answer {
+            None => Check::Pending(Pending::NoSubmission),
+            Some(answer) if !matches_in_either_order(answer, commitment) => {
+                Check::Pending(Pending::Rejected)
+            }
+            Some(_) => Check::Complete,
+        }
     }
 
     pub fn set_up(
@@ -139,34 +139,71 @@ mod answer_tests {
     }
 
     #[tokio::test]
-    async fn tells_a_missing_answer_from_a_rejected_one() -> eyre::Result<()> {
-        let target = Target { program_id: PROGRAM_ID.parse()? };
-        let rpc =
-            client_with_vault_owned_by(Some(&target.program_id.to_string()));
+    async fn tells_a_missing_answer_from_a_rejected_one() {
+        let target = Target {
+            program_id: PROGRAM_ID.parse().expect("program id parses"),
+        };
         assert_eq!(
-            target.check_answer(&rpc, None).await?,
+            target.check_answer(None),
             Check::Pending(Pending::NoSubmission)
         );
         assert_eq!(
-            target
-                .check_answer(&rpc, Some(&["wrong".into(), "pair".into()]))
-                .await?,
+            target.check_answer(Some(&["wrong".into(), "pair".into()])),
             Check::Pending(Pending::Rejected)
         );
-        Ok(())
+    }
+
+    #[test]
+    fn an_accepted_answer_completes_level_one_without_the_vault() {
+        use solana_sdk::hash::hashv;
+
+        let pair =
+            ["first synthetic half".to_owned(), "second half".to_owned()];
+        let commitment =
+            hashv(&[pair[0].as_bytes(), pair[1].as_bytes()]).to_string();
+        let target = Target {
+            program_id: PROGRAM_ID.parse().expect("program id parses"),
+        };
+
+        assert_eq!(
+            target.check_answer_against(None, &commitment),
+            Check::Pending(Pending::NoSubmission)
+        );
+        assert_eq!(
+            target.check_answer_against(
+                Some(&["wrong".into(), "pair".into()]),
+                &commitment
+            ),
+            Check::Pending(Pending::Rejected)
+        );
+        assert_eq!(
+            target.check_answer_against(Some(&pair), &commitment),
+            Check::Complete,
+            "a pair matching the commitment completes the level with no vault on chain"
+        );
+        assert_eq!(
+            target.check_answer_against(
+                Some(&[pair[1].clone(), pair[0].clone()]),
+                &commitment
+            ),
+            Check::Complete,
+            "the order of the two secrets does not matter"
+        );
     }
 
     #[tokio::test]
-    async fn an_accepted_answer_needs_the_vault_on_chain() -> eyre::Result<()> {
-        let target = Target { program_id: PROGRAM_ID.parse()? };
-        let absent = client_with_vault_owned_by(None);
-        let present =
-            client_with_vault_owned_by(Some(&target.program_id.to_string()));
-        assert_eq!(
-            target.objective(&absent).await?,
-            Check::Pending(Pending::Objective)
+    async fn the_vault_objective_is_reported_separately() -> eyre::Result<()> {
+        let target = Target {
+            program_id: PROGRAM_ID.parse().expect("program id parses"),
+        };
+        assert!(!target.check_rpc(&client_with_vault_owned_by(None)).await?);
+        assert!(
+            target
+                .check_rpc(&client_with_vault_owned_by(Some(
+                    &target.program_id.to_string()
+                )))
+                .await?
         );
-        assert_eq!(target.objective(&present).await?, Check::Complete);
         Ok(())
     }
 

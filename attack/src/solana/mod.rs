@@ -87,7 +87,7 @@ mod practice {
         let target = level_1::Target::from_rpc(offender.rpc_client()).await?;
         let check = || async {
             let answer = level_1::Target::typed_player_answer()?;
-            target.check_answer(offender.rpc_client(), answer.as_ref()).await
+            Ok::<_, eyre::Report>(target.check_answer(answer.as_ref()))
         };
         if !matches!(check().await?, Check::Complete) {
             hack1_ancient_vault::attack(&target, &offender).await?;
