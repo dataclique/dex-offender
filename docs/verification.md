@@ -39,8 +39,9 @@ PuppetV3 and Curvy Puppet, could not run for lack of an archive node on
 2026-12-08. Curvy Puppet forks at block 20190356, deeper than any free public
 endpoint served that day; on 2026-12-09 `eth-mainnet.public.blastapi.io` served
 it and the harness's fork test passed, so Curvy Puppet's deployment is verified
-below. Upstream's own `test_assertInitialState` for the two fork-only suites
-still has no recorded run.
+below. On the same day upstream's `test_assertInitialState` also passed for both
+fork-only suites against that endpoint, so all 16 Damn Vulnerable DeFi suites
+have a recorded upstream initial-state run.
 
 ## Ethereum
 
