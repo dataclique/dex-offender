@@ -106,15 +106,15 @@ not verified.
 
 ### Solana
 
-| Level                   | Solve claim  | Source                                              |
-| ----------------------- | ------------ | --------------------------------------------------- |
-| Ackee 1 Ancient Vault   | owner commit | gleb/solutions; predates the answer gate in a912851 |
-| Ackee 2 Monster Battle  | none         |                                                     |
-| Ackee 3 Hidden Faction  | none         |                                                     |
-| Ackee 4 Vesting         | none         |                                                     |
-| Ackee 5 Guardian Escrow | none         |                                                     |
+| Level                   | Solve claim  | Source                                                              |
+| ----------------------- | ------------ | ------------------------------------------------------------------- |
+| Ackee 1 Ancient Vault   | owner commit | saved submission hashes to level 2's public commitment (2026-12-09) |
+| Ackee 2 Monster Battle  | none         |                                                                     |
+| Ackee 3 Hidden Faction  | none         |                                                                     |
+| Ackee 4 Vesting         | none         |                                                                     |
+| Ackee 5 Guardian Escrow | none         |                                                                     |
 
-Ackee 1 now also needs a verified `submit_answer!`; see
+Ackee 1 completes on a verified `submit_answer!` alone; see
 [the Solana guide](docs/solana.md#playing).
 
 ## Build checks
