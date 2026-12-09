@@ -154,6 +154,21 @@ pub async fn write_program_if_absent(
     Ok(true)
 }
 
+/// Remove a local account through Surfpool's `surfnet_resetAccount` RPC, so
+/// a level's on-chain state can be cleared on the persistent chain.
+pub async fn reset_account(
+    rpc: &RpcClient,
+    address: &Pubkey,
+) -> eyre::Result<()> {
+    let _: serde_json::Value = rpc
+        .send(
+            RpcRequest::Custom { method: "surfnet_resetAccount" },
+            serde_json::json!([address.to_string()]),
+        )
+        .await?;
+    Ok(())
+}
+
 /// Airdrop enough for the address to hold at least `min_lamports`.
 pub async fn fund_at_least(
     rpc: &RpcClient,

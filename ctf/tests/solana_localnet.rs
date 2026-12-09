@@ -261,3 +261,63 @@ async fn ackee_levels_deploy_on_surfpool_and_survive_restart()
     localnet.stop()?;
     result
 }
+
+/// `surfnet_resetAccount` must remove a local account, which is what lets a
+/// level's state be cleared on the persistent chain.
+#[tokio::test]
+async fn reset_account_removes_a_local_account() -> eyre::Result<()> {
+    use solana_sdk::{
+        pubkey::Pubkey, signature::Keypair, signer::Signer,
+        transaction::Transaction,
+    };
+
+    async fn present(
+        client: &solana_rpc_client::nonblocking::rpc_client::RpcClient,
+        address: &Pubkey,
+    ) -> eyre::Result<bool> {
+        Ok(client
+            .get_account_with_commitment(address, client.commitment())
+            .await?
+            .value
+            .is_some())
+    }
+
+    let mut localnet = Localnet::new()?;
+    localnet.start().await?;
+    let url = localnet.url();
+    let result: eyre::Result<()> = async {
+        let client = solana_rpc_client::nonblocking::rpc_client::RpcClient::new_with_commitment(
+            url,
+            solana_commitment_config::CommitmentConfig::confirmed(),
+        );
+        let payer = Keypair::new();
+        rpc::fund_at_least(&client, &payer.pubkey(), 100_000_000).await?;
+        let target = Keypair::new().pubkey();
+        let transfer = solana_system_interface::instruction::transfer(
+            &payer.pubkey(),
+            &target,
+            1_000_000,
+        );
+        let tx = Transaction::new(
+            &[&payer],
+            solana_sdk::message::Message::new(&[transfer], Some(&payer.pubkey())),
+            client.get_latest_blockhash().await?,
+        );
+        client.send_and_confirm_transaction(&tx).await?;
+        eyre::ensure!(
+            present(&client, &target).await?,
+            "fixture account missing"
+        );
+
+        rpc::reset_account(&client, &target).await?;
+
+        eyre::ensure!(
+            !present(&client, &target).await?,
+            "account still present after reset"
+        );
+        Ok(())
+    }
+    .await;
+    localnet.stop()?;
+    result
+}
