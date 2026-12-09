@@ -42,6 +42,9 @@ rows that need no fork passed that on 2026-12-08 through `ethernaut_all_fresh`,
 on every push. The fork-only rows, PuppetV3 and Curvy Puppet, have fork tests
 that need an archive node; Curvy Puppet has no row here. The Ackee rows are
 covered by CI's isolated Surfpool test, last seen green on master at 2aa367a.
+The Ackee 1 and 2 answer checks compare against public hash commitments; on
+2026-12-08 each was found verbatim in the deployed program that applies it, so
+the harness judges those answers by the same commitment the chain does.
 
 A predicate comparison is not a solve. On 2026-12-08 the completion checks of
 all 40 Ethernaut levels were compared with each upstream factory's
