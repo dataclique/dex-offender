@@ -913,7 +913,9 @@ impl SuiBoard {
         )
     }
 
-    pub(crate) fn decode(text: &str) -> eyre::Result<Self> {
+    /// Decode the `sui` section of a `ctfs.json` text; a board without one
+    /// is the empty board.
+    pub fn decode(text: &str) -> eyre::Result<Self> {
         let mut sections: serde_json::Map<String, serde_json::Value> =
             serde_json::from_str(text)?;
         match sections.remove("sui") {

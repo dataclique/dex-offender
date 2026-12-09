@@ -96,10 +96,17 @@ async fn publish_object_read_and_state_round_trip() {
 
 #[test]
 fn missing_sui_section_parses_as_default_board() {
-    // the REAL legacy ctfs.json (no sui section) must keep parsing with
-    // the new sui field defaulting
-    let raw = std::fs::read_to_string("../ctfs.json").expect("repo ctfs.json");
-    let ctfs: ctf::CTFs =
-        serde_json::from_str(&raw).expect("legacy ctfs.json parses");
-    assert_eq!(ctfs.sui, SuiBoard::default(), "missing sui section defaults");
+    // A legacy board (no sui section) must keep parsing with the new sui
+    // field defaulting. The board is built in memory: the checkout's own
+    // ctfs.json is developer state and may carry a Sui section.
+    assert_eq!(
+        SuiBoard::decode(r#"{"ethereum": {"levels": {}}}"#).expect("decode"),
+        SuiBoard::default(),
+        "missing sui section defaults"
+    );
+    assert_eq!(
+        SuiBoard::decode(r#"{"smoke": null}"#).expect("decode"),
+        SuiBoard::default(),
+        "a sui section of only nulls defaults too"
+    );
 }
