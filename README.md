@@ -58,7 +58,12 @@ need no comparison: their checks call each challenge's own on-chain
 The initial state of the 15 Damn Vulnerable DeFi levels other than Curvy Puppet
 was compared with each upstream test's setup constants on 2026-12-08: token
 supplies, pool and vault balances, reserves, prices and distribution amounts
-match.
+match. For Ethernaut 27-37 the upstream initial-state tests assert only that the
+instance starts unsolved, which the fresh checks cover, except for Impersonator,
+Elliptic Token and Cashback, whose factory setups the harness mirrors with the
+same constants, and Magic Animal Carousel, which deploys upstream's own contract
+unchanged. UniqueNFT, Forger and NotOptimisticPortal have no upstream test file
+in the pinned checkout.
 
 ### Ethereum
 
