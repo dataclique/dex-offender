@@ -112,7 +112,9 @@ async fn deploys_curvy_puppet_on_fork() {
 async fn deploys_dodont_and_grains_of_sand_unsolved_on_fork() {
     use ctf::{
         Level as _,
-        ethereum::paradigm_2023::{dodont, grains_of_sand},
+        ethereum::paradigm_2023::{
+            dodont, grains_of_sand, hopping_into_place, skill_based_game,
+        },
     };
 
     let fork_url = std::env::var("FORK_URL").expect(
@@ -134,6 +136,7 @@ async fn deploys_dodont_and_grains_of_sand_unsolved_on_fork() {
     wait_for_port(8907);
 
     let roles = Roles::new("http://127.0.0.1:8907").expect("roles");
+    use alloy::providers::Provider as _;
     // The setup must produce a real DVM that holds WETH; the stub left the
     // DVM at the zero address and read as unsolved only by accident.
     alloy::sol! {
@@ -159,7 +162,23 @@ async fn deploys_dodont_and_grains_of_sand_unsolved_on_fork() {
             let dvm = challenge.dvm().call().await?;
             let weth = IERC20::new(dodont::WETH, provider.clone());
             let dvm_weth = weth.balanceOf(dvm).call().await?;
-            Ok::<_, eyre::Report>((dodont_solved, grains_solved, dvm, dvm_weth))
+            let skill = skill_based_game::Target::set_up(&roles).await?;
+            let skill_solved = skill.check(&roles).await?;
+            let blackjack_balance =
+                provider.get_balance(skill.blackjack).await?;
+            let hopping = hopping_into_place::Target::set_up(&roles).await?;
+            let hopping_solved = hopping.check(&roles).await?;
+            Ok::<_, eyre::Report>((
+                dodont_solved,
+                grains_solved,
+                dvm,
+                dvm_weth,
+                skill_solved,
+                skill.blackjack,
+                blackjack_balance,
+                hopping_solved,
+                hopping.bridge,
+            ))
         }
         .await
     };
@@ -167,10 +186,22 @@ async fn deploys_dodont_and_grains_of_sand_unsolved_on_fork() {
     anvil.kill().expect("kill anvil");
     anvil.wait().expect("wait anvil");
 
-    let (dodont_solved, grains_solved, dvm, dvm_weth) =
-        result.expect("dodont and grains of sand fork deployment");
+    let (
+        dodont_solved,
+        grains_solved,
+        dvm,
+        dvm_weth,
+        skill_solved,
+        blackjack,
+        blackjack_balance,
+        hopping_solved,
+        bridge,
+    ) = result.expect(
+        "fork deployment of dodont, grains of sand, skill based game, hopping into place",
+    );
     assert!(!dodont_solved, "dodont must start unsolved");
     assert!(!grains_solved, "grains of sand must start unsolved");
+    assert!(!skill_solved, "skill based game must start unsolved");
     assert_ne!(
         dvm,
         alloy::primitives::Address::ZERO,
@@ -179,5 +210,20 @@ async fn deploys_dodont_and_grains_of_sand_unsolved_on_fork() {
     assert!(
         dvm_weth > alloy::primitives::U256::ZERO,
         "the DVM must hold WETH for the level to be solvable"
+    );
+    assert_ne!(
+        blackjack,
+        alloy::primitives::Address::ZERO,
+        "skill based game setup must point at the real blackjack contract"
+    );
+    assert!(
+        blackjack_balance > alloy::primitives::U256::ZERO,
+        "the blackjack contract must hold ether for the level to be solvable"
+    );
+    assert!(!hopping_solved, "hopping into place must start unsolved");
+    assert_ne!(
+        bridge,
+        alloy::primitives::Address::ZERO,
+        "hopping into place setup must point at the real bridge"
     );
 }

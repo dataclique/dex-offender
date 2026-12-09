@@ -125,8 +125,9 @@ fresh_check!(p2022_random_fresh, paradigm_2022::random::Target);
 fresh_check!(p2022_sourcecode_fresh, paradigm_2022::sourcecode::Target);
 fresh_check!(p2022_vanity_fresh, paradigm_2022::vanity::Target);
 
-// Paradigm 2023. DoDon't and Grains of Sand are fork-only: their
-// constructors or checks read mainnet state, so they live in `fork_levels`.
+// Paradigm 2023. DoDon't, Grains of Sand, Skill Based Game and Hopping Into
+// Place are fork-only: their constructors or checks read mainnet state, so
+// they live in `fork_levels`.
 fresh_check!(p2023_black_sheep_fresh, paradigm_2023::black_sheep::Target);
 fresh_check!(
     p2023_cosmic_radiation_fresh,
@@ -144,16 +145,8 @@ fresh_check!(
     paradigm_2023::free_real_estate::Target
 );
 fresh_check!(
-    p2023_hopping_into_place_fresh,
-    paradigm_2023::hopping_into_place::Target
-);
-fresh_check!(
     p2023_one_hundred_percent_fresh,
     paradigm_2023::one_hundred_percent::Target
-);
-fresh_check!(
-    p2023_skill_based_game_fresh,
-    paradigm_2023::skill_based_game::Target
 );
 fresh_check!(
     p2023_suspicious_charity_fresh,
