@@ -1,7 +1,7 @@
 //! Focused fork deployment verification for the fork-gated DVD levels.
 //!
-//! Requires FORK_URL (and FORK_BLOCK) in the environment; skips silently
-//! when unset so the default local test suite stays green.
+//! Requires FORK_URL (and optionally FORK_BLOCK) in the environment. Without
+//! FORK_URL the tests fail; a missing fork is never reported as a pass.
 
 use std::time::Duration;
 
@@ -23,10 +23,9 @@ fn wait_for_port(port: u16) {
 
 #[tokio::test]
 async fn deploys_puppet_v3_on_fork() {
-    let Ok(fork_url) = std::env::var("FORK_URL") else {
-        eprintln!("FORK_URL not set; skipping fork deploy test");
-        return;
-    };
+    let fork_url = std::env::var("FORK_URL").expect(
+        "FORK_URL must name a mainnet RPC to fork; this test cannot run without one",
+    );
     let mut anvil = std::process::Command::new("anvil");
     anvil
         .args(["--port", "8906", "--fork-url", &fork_url])
@@ -63,10 +62,9 @@ async fn deploys_puppet_v3_on_fork() {
 
 #[tokio::test]
 async fn deploys_curvy_puppet_on_fork() {
-    let Ok(fork_url) = std::env::var("FORK_URL") else {
-        eprintln!("FORK_URL not set; skipping fork deploy test");
-        return;
-    };
+    let fork_url = std::env::var("FORK_URL").expect(
+        "FORK_URL must name a mainnet RPC to fork; this test cannot run without one",
+    );
     let mut anvil = std::process::Command::new("anvil");
     anvil
         .args([

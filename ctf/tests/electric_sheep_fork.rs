@@ -61,10 +61,9 @@ async fn run_on(
 
 #[tokio::test]
 async fn deploys_electric_sheep_unsolved_on_fork() {
-    let Ok(fork_url) = std::env::var("FORK_URL") else {
-        eprintln!("FORK_URL not set; skipping fork deploy test");
-        return;
-    };
+    let fork_url = std::env::var("FORK_URL").expect(
+        "FORK_URL must name a mainnet RPC to fork; this test cannot run without one",
+    );
     let (solved, target) = run_on(8918, Some(&fork_url)).await;
     let target = target.expect("electric-sheep fork deployment");
     println!("electric-sheep deployed at {}", target.address);
