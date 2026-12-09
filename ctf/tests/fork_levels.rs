@@ -133,14 +133,33 @@ async fn deploys_dodont_and_grains_of_sand_unsolved_on_fork() {
         .expect("spawn anvil");
     wait_for_port(8907);
 
+    let roles = Roles::new("http://127.0.0.1:8907").expect("roles");
+    // The setup must produce a real DVM that holds WETH; the stub left the
+    // DVM at the zero address and read as unsolved only by accident.
+    alloy::sol! {
+        #[sol(rpc)]
+        interface DodontChallenge {
+            function dvm() external view returns (address);
+        }
+        #[sol(rpc)]
+        interface IERC20 {
+            function balanceOf(address owner) external view returns (uint256);
+        }
+    }
+    let provider = roles.provider();
     let result = {
-        let roles = Roles::new("http://127.0.0.1:8907").expect("roles");
         async {
             let dodont = dodont::Target::set_up(&roles).await?;
             let grains = grains_of_sand::Target::set_up(&roles).await?;
             let dodont_solved = dodont.check(&roles).await?;
             let grains_solved = grains.check(&roles).await?;
-            Ok::<_, eyre::Report>((dodont_solved, grains_solved))
+
+            let challenge =
+                DodontChallenge::new(dodont.address, provider.clone());
+            let dvm = challenge.dvm().call().await?;
+            let weth = IERC20::new(dodont::WETH, provider.clone());
+            let dvm_weth = weth.balanceOf(dvm).call().await?;
+            Ok::<_, eyre::Report>((dodont_solved, grains_solved, dvm, dvm_weth))
         }
         .await
     };
@@ -148,8 +167,17 @@ async fn deploys_dodont_and_grains_of_sand_unsolved_on_fork() {
     anvil.kill().expect("kill anvil");
     anvil.wait().expect("wait anvil");
 
-    let (dodont_solved, grains_solved) =
+    let (dodont_solved, grains_solved, dvm, dvm_weth) =
         result.expect("dodont and grains of sand fork deployment");
     assert!(!dodont_solved, "dodont must start unsolved");
     assert!(!grains_solved, "grains of sand must start unsolved");
+    assert_ne!(
+        dvm,
+        alloy::primitives::Address::ZERO,
+        "dodont setup must deploy a real DVM"
+    );
+    assert!(
+        dvm_weth > alloy::primitives::U256::ZERO,
+        "the DVM must hold WETH for the level to be solvable"
+    );
 }

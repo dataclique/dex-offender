@@ -129,28 +129,29 @@ Vulnerable DeFi's Withdrawal. None of them had a fresh-state check before
 completion checks call each challenge's own `isSolved()`, so the predicate
 comparison is by construction.
 
-| Suite                | Levels                                                                                                                                                                                       | Deploy + fresh                                                                    |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| Paradigm 2021        | hello, babyrev, babysandbox, bank, bouncer, broker, farmer, jop, lockbox, market, rever, secure, swap, vault, yield_aggregator                                                               | yes, all 15, 2026-12-09                                                           |
-| Paradigm 2021        | upgrade                                                                                                                                                                                      | fork test, deploys and unsolved on 2026-12-08                                     |
-| Paradigm 2022        | fun_reversing_challenge, just_in_time, lockbox2, merkledrop, random, sourcecode, vanity                                                                                                      | yes, all 7, 2026-12-09                                                            |
-| Paradigm 2022        | electric_sheep, hint_finance, rescue, stealing_sats                                                                                                                                          | fork tests, deploy and unsolved on 2026-12-08                                     |
-| Paradigm 2023        | black_sheep, cosmic_radiation, dai_plus_plus, dragon_tyrant, dropper, enterprise_blockchain, free_real_estate, hopping_into_place, one_hundred_percent, skill_based_game, suspicious_charity | yes, all 11, 2026-12-09                                                           |
-| Paradigm 2023        | grains_of_sand                                                                                                                                                                               | fork test, deploys and unsolved on 2026-12-09                                     |
-| Paradigm 2023        | dodont                                                                                                                                                                                       | fork test deploys and reports unsolved on 2026-12-09, but the setup is incomplete |
-| Damn Vulnerable DeFi | withdrawal                                                                                                                                                                                   | yes, 2026-12-09                                                                   |
+| Suite                | Levels                                                                                                                                                                                       | Deploy + fresh                                         |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Paradigm 2021        | hello, babyrev, babysandbox, bank, bouncer, broker, farmer, jop, lockbox, market, rever, secure, swap, vault, yield_aggregator                                                               | yes, all 15, 2026-12-09                                |
+| Paradigm 2021        | upgrade                                                                                                                                                                                      | fork test, deploys and unsolved on 2026-12-08          |
+| Paradigm 2022        | fun_reversing_challenge, just_in_time, lockbox2, merkledrop, random, sourcecode, vanity                                                                                                      | yes, all 7, 2026-12-09                                 |
+| Paradigm 2022        | electric_sheep, hint_finance, rescue, stealing_sats                                                                                                                                          | fork tests, deploy and unsolved on 2026-12-08          |
+| Paradigm 2023        | black_sheep, cosmic_radiation, dai_plus_plus, dragon_tyrant, dropper, enterprise_blockchain, free_real_estate, hopping_into_place, one_hundred_percent, skill_based_game, suspicious_charity | yes, all 11, 2026-12-09                                |
+| Paradigm 2023        | grains_of_sand                                                                                                                                                                               | fork test, deploys and unsolved on 2026-12-09          |
+| Paradigm 2023        | dodont                                                                                                                                                                                       | fork test: real DVM holding WETH, unsolved, 2026-12-09 |
+| Damn Vulnerable DeFi | withdrawal                                                                                                                                                                                   | yes, 2026-12-09                                        |
 
 Two findings from that run:
 
 - Dropper's check was wrong: it treated any score above zero as solved, but the
   challenge is king-of-the-hill and a fresh instance holds the maximum score.
   Fixed; the fresh test now passes.
-- DoDon't's setup is incomplete. The module deploys the challenge with the DVM
-  at the zero address and still carries its `TODO`. On a fork that reads as
-  unsolved only because the zero address itself holds WETH, which cannot be
-  drained, so the level is not solvable as set up. Upstream's deploy script
-  clones the DVM from a canonical template, initializes it and funds it; that
-  port is not done.
+- DoDon't's setup was incomplete: the challenge was deployed with the DVM at the
+  zero address, which read as unsolved only because the zero address holds
+  mainnet WETH, so the level was not solvable as set up. The harness now mirrors
+  upstream's deploy script on a fork: wrap WETH, deploy the quote token, clone
+  the DVM from its canonical template, initialize and fund it, buy shares, then
+  deploy the challenge against it. The fork test asserts a real DVM holding WETH
+  and an unsolved instance, and passes.
 
 None of these levels has a solve on record.
 
