@@ -11,5 +11,5 @@ pub async fn attack(
     _offender: &ctf::sui::SuiActor,
     _localnet: &ctf::sui::SuiLocalnet,
 ) -> eyre::Result<()> {
-    todo!("practice stub — time the extract_flag call")
+    eyre::bail!("practice stub — time the extract_flag call")
 }

@@ -12,5 +12,5 @@ pub async fn attack(
     _offender: &ctf::sui::SuiActor,
     _localnet: &ctf::sui::SuiLocalnet,
 ) -> eyre::Result<()> {
-    todo!("practice stub — open boxes until the flag appears")
+    eyre::bail!("practice stub — open boxes until the flag appears")
 }

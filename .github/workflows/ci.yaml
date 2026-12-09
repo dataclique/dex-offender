@@ -99,6 +99,7 @@ jobs:
         run: |
           nix --accept-flake-config develop --impure -c cargo test --workspace --exclude attack --locked --lib --test interface
           nix --accept-flake-config develop --impure -c cargo test -p attack --locked --lib -- --skip ethereum::ethernaut::tests::attack
+          nix --accept-flake-config develop --impure -c cargo test -p ctf --features sui --locked --bin deploy_levels
           nix --accept-flake-config develop --impure -c cargo test -p ctf --locked \
             --test paradigm_2021 --test paradigm_2022 --test deploy_levels --test hana \
             --test ackee_debug --test ctfs_json_paths --test role_senders --test raw_deploy_smoke \
@@ -138,4 +139,5 @@ jobs:
           nix --accept-flake-config develop --impure -c cargo test -p ctf --features sui --locked \
             --test sui_smoke --test sui_core --test sui_check_in --test sui_lootboxes \
             --test sui_moving_window --test sui_sabotage_arena --test sui_sdk_boundary \
+            --test sui_persistent \
             -- --test-threads=1

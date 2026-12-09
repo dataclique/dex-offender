@@ -1,15 +1,17 @@
 //! Practice runner — the good part of the loop.
 //!
 //! `cargo watch -x run` (or the `watch-levels` shell script) reruns this on
-//! every save; pass `--track <ethereum|solana>` to select the track —
+//! every save; pass `--track <ethereum|solana|sui>` to select the track —
 //! there is no default. Levels play in a fixed order — Ethernaut 1–40, then
 //! Paradigm 2023, then Damn Vulnerable DeFi (strictly harder) on Ethereum;
-//! Ackee 1–5 on Solana — and the run stops
-//! at the first level that is not solved: earlier levels are re-checked, a
-//! level you just solved gets the CONGRATULATIONS banner, and nothing after
-//! your current level is touched. Connects to your practice Anvil at
-//! `http://127.0.0.1:8545` (override with `ATTACK_RPC_URL`) on Ethereum;
-//! Solana connects to the persistent local Surfpool RPC endpoint.
+//! Ackee 1–5 on Solana; lets-ctf and mysten-ctf in board order on Sui — and
+//! the run stops at the first level that is not solved: earlier levels are
+//! re-checked, a level you just solved gets the CONGRATULATIONS banner, and
+//! nothing after your current level is touched. Connects to your practice
+//! Anvil at `http://127.0.0.1:8545` (override with `ATTACK_RPC_URL`) on
+//! Ethereum; Solana connects to the persistent local Surfpool RPC endpoint;
+//! Sui to the persistent localnet at `http://127.0.0.1:9000` (override with
+//! `SUI_RPC_URL`; needs `--features sui`).
 
 use alloy::providers::Provider;
 use attack::ethereum::{damn_vulnerable_defi as dvd, ethernaut, paradigm_2023};
@@ -339,20 +341,21 @@ fn learnings_for(name: &str) -> Option<&'static str> {
         .filter(|text| !text.is_empty())
 }
 
-/// What the Solana runner prints for a level's outcome: the lines, whether
+/// What the Solana and Sui runners print for a level's outcome: the lines, whether
 /// the level counts as solved, and whether the run continues.
-fn solana_status(
+fn track_status(
     outcome: &Outcome,
     label: &str,
     hint: Option<&str>,
     solved: usize,
+    total: usize,
 ) -> (Vec<String>, bool, bool) {
     let stop = |status: String| {
         (
             vec![
                 status,
                 format!("\n{BOLD}Next up:{RESET} {label}"),
-                format!("{BOLD}Progress: {solved}/5 solved{RESET}"),
+                format!("{BOLD}Progress: {solved}/{total} solved{RESET}"),
             ],
             false,
             false,
@@ -393,7 +396,7 @@ fn solana_status(
                     failure_text(reason)
                 ),
                 format!("{YELLOW}Blocked at: {label}{RESET}"),
-                format!("{BOLD}Progress: {solved}/5 solved{RESET}"),
+                format!("{BOLD}Progress: {solved}/{total} solved{RESET}"),
             ],
             false,
             false,
@@ -405,7 +408,7 @@ fn solana_status(
                     failure_text(reason)
                 ),
                 format!("\n{BOLD}Next up:{RESET} {label}"),
-                format!("{BOLD}Progress: {solved}/5 solved{RESET}"),
+                format!("{BOLD}Progress: {solved}/{total} solved{RESET}"),
             ],
             false,
             false,
@@ -509,6 +512,9 @@ async fn play_level<E: Exploit>(
 enum Track {
     Ethereum,
     Solana,
+    /// The Sui levels on the persistent localnet.
+    #[cfg(feature = "sui")]
+    Sui,
 }
 
 #[derive(clap::Parser)]
@@ -524,6 +530,8 @@ async fn main() -> eyre::Result<()> {
     match Args::parse().track {
         Track::Ethereum => ethereum_track().await,
         Track::Solana => solana_track().await,
+        #[cfg(feature = "sui")]
+        Track::Sui => sui_track().await,
     }
 }
 
@@ -590,7 +598,7 @@ async fn solana_track() -> eyre::Result<()> {
                 }
             };
             let (lines, counted, go_on) =
-                solana_status(&outcome, label, hint, solved);
+                track_status(&outcome, label, hint, solved, 5);
             for line in &lines {
                 println!("{line}");
             }
@@ -717,6 +725,110 @@ async fn solana_track() -> eyre::Result<()> {
     Ok(())
 }
 
+/// The Sui levels on the persistent localnet, played in board order
+/// with the same outcome semantics as the other tracks. Each level needs
+/// an entry on the Sui board; run `devenv up` or
+/// `cargo run -p ctf --features sui --bin deploy_levels -- sui` first.
+#[cfg(feature = "sui")]
+#[allow(unused_assignments, reason = "the last level never reads the counter")]
+async fn sui_track() -> eyre::Result<()> {
+    use attack::sui::{lets_ctf, mysten_ctf};
+    use ctf::sui::deploy;
+    use eyre::WrapErr as _;
+
+    let url = deploy::rpc_url()?;
+    let (localnet, roles) = deploy::attach_with_roles(&url).await?;
+    let board = deploy::load_board(std::path::Path::new("ctfs.json"))
+        .wrap_err("cannot load the Sui board")?;
+    let offender = &roles.offender;
+    let mut solved = 0usize;
+
+    macro_rules! play {
+        ($label:literal, $entry:expr, $t:ident, $check:expr, $attack:expr) => {{
+            let outcome = match $entry {
+                None => Outcome::Uncheckable(
+                    "not deployed; run devenv up or deploy_levels -- sui"
+                        .into(),
+                ),
+                Some(target) => {
+                    let target = target.clone();
+                    match ({
+                        let $t = &target;
+                        $check
+                    })
+                    .await
+                    {
+                        Err(error) => {
+                            Outcome::Uncheckable(format!("{error:#}"))
+                        }
+                        Ok(true) => Outcome::AlreadySolved,
+                        Ok(false) => {
+                            match $attack(&target, offender, &localnet).await {
+                                Err(error) => {
+                                    Outcome::Failed(format!("{error:#}"))
+                                }
+                                Ok(()) => match ({
+                                    let $t = &target;
+                                    $check
+                                })
+                                .await
+                                {
+                                    Err(error) => Outcome::Uncheckable(
+                                        format!("{error:#}"),
+                                    ),
+                                    Ok(true) => Outcome::NewlySolved,
+                                    Ok(false) => Outcome::Unsolved,
+                                },
+                            }
+                        }
+                    }
+                }
+            };
+            let (lines, counted, go_on) =
+                track_status(&outcome, $label, None, solved, 4);
+            for line in &lines {
+                println!("{line}");
+            }
+            if counted {
+                solved += 1;
+            }
+            if !go_on {
+                return Ok(());
+            }
+        }};
+    }
+
+    play!(
+        "lets-ctf check_in",
+        board.lets_ctf_check_in.as_ref(),
+        target,
+        ctf::sui::lets_ctf::check_in::check(target, &localnet),
+        lets_ctf::hack_check_in::attack
+    );
+    play!(
+        "mysten-ctf lootboxes",
+        board.mysten_lootboxes.as_ref(),
+        target,
+        ctf::sui::mysten_ctf::lootboxes::check(target, &roles, &localnet),
+        mysten_ctf::hack_lootboxes::attack
+    );
+    play!(
+        "mysten-ctf sabotage_arena",
+        board.mysten_sabotage_arena.as_ref(),
+        target,
+        ctf::sui::mysten_ctf::sabotage_arena::check(target, &localnet),
+        mysten_ctf::hack_sabotage_arena::attack
+    );
+    play!(
+        "mysten-ctf moving_window",
+        board.mysten_moving_window.as_ref(),
+        target,
+        ctf::sui::mysten_ctf::moving_window::check(target, &roles, &localnet),
+        mysten_ctf::hack_moving_window::attack
+    );
+    Ok(())
+}
+
 async fn ethereum_track() -> eyre::Result<()> {
     let url = std::env::var("ATTACK_RPC_URL")
         .unwrap_or_else(|_| ctf::ANVIL_HTTP.to_string());
@@ -825,11 +937,12 @@ mod tests {
 
     #[test]
     fn a_rejected_answer_is_named_and_gets_no_submit_hint() {
-        let (lines, counted, go_on) = solana_status(
+        let (lines, counted, go_on) = track_status(
             &Outcome::Rejected,
             "Ackee 1",
             Some("call submit_answer!"),
             0,
+            5,
         );
         let text = lines.join("\n");
         assert!(text.contains("the submitted answer was rejected"), "{text}");
@@ -847,7 +960,7 @@ mod tests {
     #[test]
     fn an_accepted_answer_with_unmet_objective_says_so() {
         let (lines, counted, go_on) =
-            solana_status(&Outcome::Objective, "Ackee 2", None, 1);
+            track_status(&Outcome::Objective, "Ackee 2", None, 1, 5);
         let text = lines.join("\n");
         assert!(text.contains("answer accepted"), "{text}");
         assert!(text.contains("Progress: 1/5 solved"), "{text}");
@@ -856,11 +969,12 @@ mod tests {
 
     #[test]
     fn a_missing_answer_keeps_the_submit_hint() {
-        let (lines, counted, go_on) = solana_status(
+        let (lines, counted, go_on) = track_status(
             &Outcome::Unsolved,
             "Ackee 1",
             Some("call submit_answer!"),
             0,
+            5,
         );
         let text = lines.join("\n");
         assert!(
@@ -873,21 +987,22 @@ mod tests {
     #[test]
     fn solved_levels_count_and_let_the_run_continue() {
         let (_, counted, go_on) =
-            solana_status(&Outcome::AlreadySolved, "Ackee 1", None, 0);
+            track_status(&Outcome::AlreadySolved, "Ackee 1", None, 0, 5);
         assert!(counted && go_on);
         let (lines, counted, go_on) =
-            solana_status(&Outcome::NewlySolved, "Ackee 1", None, 0);
+            track_status(&Outcome::NewlySolved, "Ackee 1", None, 0, 5);
         assert!(lines.join("\n").contains("CONGRATULATIONS"));
         assert!(counted && go_on);
     }
 
     #[test]
     fn an_uncheckable_level_is_blocked_not_skipped() {
-        let (lines, counted, go_on) = solana_status(
+        let (lines, counted, go_on) = track_status(
             &Outcome::Uncheckable("rpc down".into()),
             "Ackee 2",
             None,
             1,
+            5,
         );
         let text = lines.join("\n");
         assert!(
@@ -963,6 +1078,13 @@ mod tests {
         let parsed = Args::try_parse_from(["attack", "--track", "solana"])
             .expect("solana parses");
         assert!(matches!(parsed.track, Track::Solana));
+        #[cfg(feature = "sui")]
+        assert!(matches!(
+            Args::try_parse_from(["attack", "--track", "sui"])
+                .expect("sui parses")
+                .track,
+            Track::Sui
+        ));
         assert!(
             Args::try_parse_from(["attack"]).is_err(),
             "the track must be stated explicitly"

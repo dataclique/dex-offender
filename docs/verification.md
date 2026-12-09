@@ -126,6 +126,12 @@ have a recorded upstream initial-state run.
 | mysten-ctf sabotage_arena | yes, live localnet test | fewer flags remain than at setup                                                 | none            |
 | mysten-ctf moving_window  | yes, live localnet test | the offender owns a flag of the package's type, as the upstream README describes | none            |
 
+The persistent track is covered by `sui_persistent` (2026-12-09): a genesis for
+the persisted offender is created once and never rewritten, and deploying the
+board twice keeps every level the chain still serves. The same flow was also run
+by hand through `scripts/sui-persistent.nu` and `deploy_levels -- sui` against a
+restarted network.
+
 ## Levels set up but not played by the runner
 
 `deploy_levels` also deploys the Paradigm 2021, 2022 and 2023 suites and Damn

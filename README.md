@@ -23,6 +23,7 @@ for deployment and play:
 
 - [Ethereum](docs/ethereum.md)
 - [Solana](docs/solana.md)
+- [Sui](docs/sui.md)
 - [How the chain models compare](docs/chain-models.md)
 - [What is verified about each level](docs/verification.md)
 
@@ -116,6 +117,17 @@ not verified.
 
 Ackee 1 completes on a verified `submit_answer!` alone; see
 [the Solana guide](docs/solana.md#playing).
+
+### Sui
+
+| Level                     | Solve claim | Source |
+| ------------------------- | ----------- | ------ |
+| lets-ctf check_in         | none        |        |
+| mysten-ctf lootboxes      | none        |        |
+| mysten-ctf sabotage_arena | none        |        |
+| mysten-ctf moving_window  | none        |        |
+
+See [the Sui guide](docs/sui.md#playing).
 
 ## Build checks
 
