@@ -128,7 +128,42 @@ fresh_check!(p2022_vanity_fresh, paradigm_2022::vanity::Target);
 // Paradigm 2023. DoDon't, Grains of Sand, Skill Based Game and Hopping Into
 // Place are fork-only: their constructors or checks read mainnet state, so
 // they live in `fork_levels`.
-fresh_check!(p2023_black_sheep_fresh, paradigm_2023::black_sheep::Target);
+// Black Sheep's bank is compiled from Huff by upstream at deploy time, which
+// needs a compiler the flake does not ship, so the harness deploys the bank's
+// recorded initcode. The test also requires the bank to hold the level's funds.
+#[tokio::test]
+async fn p2023_black_sheep_fresh() -> eyre::Result<()> {
+    let mut anvil = OwnedAnvil::spawn()?;
+    let result: eyre::Result<()> = async {
+        anvil.wait_ready()?;
+        let roles = Roles::new(&format!("http://127.0.0.1:{}", anvil.port))?;
+        let level =
+            <paradigm_2023::black_sheep::Target as Level>::set_up(&roles)
+                .await
+                .map_err(|e| eyre::eyre!("set_up failed: {e:#}"))?;
+        let solved = level
+            .check(&roles)
+            .await
+            .map_err(|e| eyre::eyre!("fresh check errored: {e:#}"))?;
+        eyre::ensure!(!solved, "fresh deployment reports solved");
+        eyre::ensure!(
+            level.bank != alloy::primitives::Address::ZERO,
+            "the bank must be a deployed contract, not the zero address"
+        );
+        let bank_balance = {
+            use alloy::providers::Provider as _;
+            roles.provider().get_balance(level.bank).await?
+        };
+        eyre::ensure!(
+            bank_balance == ctf::to_ether(10),
+            "the bank must hold 10 ether, holds {bank_balance} wei"
+        );
+        Ok(())
+    }
+    .await;
+    anvil.stop()?;
+    result
+}
 fresh_check!(
     p2023_cosmic_radiation_fresh,
     paradigm_2023::cosmic_radiation::Target
