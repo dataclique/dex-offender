@@ -24,6 +24,15 @@ pub struct Target {
 
 pub use ackee_level_1_cpi::*;
 
+/// Whether the submitted pair matches the commitment in either order. The
+/// chain hashes the two secrets in a fixed order that nothing tells the
+/// player, so the harness accepts both.
+fn matches_in_either_order(pair: &[String; 2], commitment: &str) -> bool {
+    let ordered = hashv(&[pair[0].as_bytes(), pair[1].as_bytes()]);
+    let reversed = hashv(&[pair[1].as_bytes(), pair[0].as_bytes()]);
+    [ordered, reversed].iter().any(|hash| hash.to_string() == commitment)
+}
+
 impl Target {
     /// Load the deployed first level without redeploying or resetting accounts.
     pub async fn from_rpc(rpc: &RpcClient) -> eyre::Result<Self> {
@@ -60,9 +69,7 @@ impl Target {
         match answer {
             None => Ok(Check::Pending(Pending::NoSubmission)),
             Some(answer)
-                if hashv(&[answer[0].as_bytes(), answer[1].as_bytes()])
-                    .to_string()
-                    != LEVEL_TWO_COMMITMENT =>
+                if !matches_in_either_order(answer, LEVEL_TWO_COMMITMENT) =>
             {
                 Ok(Check::Pending(Pending::Rejected))
             }
@@ -161,5 +168,20 @@ mod answer_tests {
         );
         assert_eq!(target.objective(&present).await?, Check::Complete);
         Ok(())
+    }
+
+    #[test]
+    fn a_pair_matches_the_commitment_in_either_order() {
+        use super::matches_in_either_order;
+        use solana_sdk::hash::hashv;
+
+        let first = "first synthetic half";
+        let second = "second synthetic half";
+        let commitment =
+            hashv(&[first.as_bytes(), second.as_bytes()]).to_string();
+        let pair = |a: &str, b: &str| [a.to_owned(), b.to_owned()];
+        assert!(matches_in_either_order(&pair(first, second), &commitment));
+        assert!(matches_in_either_order(&pair(second, first), &commitment));
+        assert!(!matches_in_either_order(&pair(first, "other"), &commitment));
     }
 }

@@ -52,8 +52,8 @@ solved levels stay solved across runs, and your identity persists through
 Progression is Ackee 1–5 in order. Submit answers inside the level's `attack()`
 callback:
 
-- Level 1: `submit_answer!([first, second])?`, with two `String` values in
-  order. The runner requires a matching submission and the on-chain objective.
+- Level 1: `submit_answer!([first, second])?`, with two strings in either order.
+  The runner requires a matching submission and the on-chain objective.
 - Levels 2-5: `submit_answer!(secret)?`, with a `String` or `&str`.
 
 The scaffold's `Target` type determines the answer type. The runner requires a
