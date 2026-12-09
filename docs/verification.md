@@ -108,14 +108,14 @@ have a recorded upstream initial-state run.
 
 ## Solana
 
-| Level                                          | Deploy + fresh                      | Check                                                                                                                    | Solve on record                                      |
-| ---------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
-| Ackee 1 Ancient Vault                          | yes, CI's isolated Surfpool test    | public hash commitment, found verbatim in the deployed level 2 program; the pair alone completes the level               | owner, recorded before the answer gate; not replayed |
-| Ackee 2 Monster Battle                         | yes, CI's isolated Surfpool test    | public hash commitment, found verbatim in the deployed level 3 program, plus `reveal_secret` succeeding                  | none                                                 |
-| Ackee 3 Hidden Faction                         | yes, CI's isolated Surfpool test    | the program's own `show_faction_secret` with the submitted answer                                                        | none                                                 |
-| Ackee 4 Vesting                                | yes, CI's isolated Surfpool test    | the program's own `reveal_secret` with the submitted answer                                                              | none                                                 |
-| Ackee 5 Guardian Escrow                        | yes, CI's isolated Surfpool test    | the program's own `obtain_secret` with the submitted answer                                                              | none                                                 |
-| Paradigm 2022 hana, challenge one (test suite) | yes, `ctf/tests/hana.rs` on LiteSVM | compared with upstream `check_win`: the deposit account's token amount is zero; malformed account data reads as unsolved | none                                                 |
+| Level                                          | Deploy + fresh                      | Check                                                                                                                    | Solve on record                                                |
+| ---------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------- |
+| Ackee 1 Ancient Vault                          | yes, CI's isolated Surfpool test    | public hash commitment, found verbatim in the deployed level 2 program; the pair alone completes the level               | owner: saved submission hashes to that commitment (2026-12-09) |
+| Ackee 2 Monster Battle                         | yes, CI's isolated Surfpool test    | public hash commitment, found verbatim in the deployed level 3 program, plus `reveal_secret` succeeding                  | none                                                           |
+| Ackee 3 Hidden Faction                         | yes, CI's isolated Surfpool test    | the program's own `show_faction_secret` with the submitted answer                                                        | none                                                           |
+| Ackee 4 Vesting                                | yes, CI's isolated Surfpool test    | the program's own `reveal_secret` with the submitted answer                                                              | none                                                           |
+| Ackee 5 Guardian Escrow                        | yes, CI's isolated Surfpool test    | the program's own `obtain_secret` with the submitted answer                                                              | none                                                           |
+| Paradigm 2022 hana, challenge one (test suite) | yes, `ctf/tests/hana.rs` on LiteSVM | compared with upstream `check_win`: the deposit account's token amount is zero; malformed account data reads as unsolved | none                                                           |
 
 ## Sui levels in the test suite
 
