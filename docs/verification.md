@@ -1,0 +1,125 @@
+# What is verified about each level
+
+Start with the [shared setup](../README.md#setup). This guide records, per
+level, which checks were run and which were not. None of them is a solve unless
+the last column says so.
+
+## The four checks
+
+- **Deploy + fresh**: the level deploys on an isolated chain and its completion
+  check reports unsolved on a fresh instance. Every non-fork Ethereum row below,
+  Paradigm 2023 Hello World included (`hello_world_fresh`), is covered by
+  `ethernaut_all_fresh` (40 tests), `ethernaut_fresh_checks` (8),
+  `dvd_all_fresh` (11) and `dvd_fresh_checks` (6), all green on 2026-12-09. CI
+  runs them on every push but has not run on this tree.
+- **Check vs upstream**: the harness's completion check compared with the
+  challenge's own predicate: `validateInstance` for Ethernaut, `_isSolved` for
+  Damn Vulnerable DeFi, the on-chain `isSolved()` for Paradigm.
+- **Initial state vs upstream**: setup constants compared with the upstream test
+  or factory. "Not compared" means the comparison was not done; where upstream's
+  own setup test asserts only "starts unsolved", the first check already covers
+  that.
+- **Solve on record**: a solve that was actually run. The owner's solves on
+  `gleb/solutions` were replayed by the runner against a scratch deployment on
+  2026-12-08.
+
+Three checks differ from upstream. Wallet Mining and King accept slightly more
+than upstream does. Motorbike tests a different condition than upstream, so a
+solve the harness accepts there may not satisfy upstream; the owner's code
+satisfied the harness check on the replay.
+
+Upstream's own setup-only tests were also run. Ethernaut's `testInit` passes for
+the 38 levels that have a test file. Damn Vulnerable DeFi's
+`test_assertInitialState` passes for the 16 suites that need no fork, one more
+than the runner plays because it includes Withdrawal; the two fork-only suites,
+PuppetV3 and Curvy Puppet, failed for lack of an archive node. Curvy Puppet
+forks at block 20190356, deeper than any free public endpoint served on
+2026-12-08, and its deployment is unverified.
+
+## Ethereum
+
+| Level                                 | Deploy + fresh                                 | Check vs upstream              | Initial state vs upstream            | Solve on record           |
+| ------------------------------------- | ---------------------------------------------- | ------------------------------ | ------------------------------------ | ------------------------- |
+| Ethernaut 1 Fallback                  | yes, 2026-12-09                                | compared, matches              | not compared                         | owner, replayed           |
+| Ethernaut 2 Fallout                   | yes, 2026-12-09                                | compared, matches              | not compared                         | owner, replayed           |
+| Ethernaut 3 Coin Flip                 | yes, 2026-12-09                                | compared, matches              | not compared                         | owner, replayed           |
+| Ethernaut 4 Telephone                 | yes, 2026-12-09                                | compared, matches              | not compared                         | owner, replayed           |
+| Ethernaut 5 Token                     | yes, 2026-12-09                                | compared, matches              | not compared                         | owner, replayed           |
+| Ethernaut 6 Delegation                | yes, 2026-12-09                                | compared, matches              | not compared                         | owner, replayed           |
+| Ethernaut 7 Force                     | yes, 2026-12-09                                | compared, matches              | not compared                         | owner, replayed           |
+| Ethernaut 8 Vault                     | yes, 2026-12-09                                | compared, matches              | not compared                         | owner, replayed           |
+| Ethernaut 9 King                      | yes, 2026-12-09                                | compared, more lenient         | not compared                         | owner, replayed           |
+| Ethernaut 10 Re-entrancy              | yes, 2026-12-09                                | compared, matches              | not compared                         | owner, replayed           |
+| Ethernaut 11 Elevator                 | yes, 2026-12-09                                | compared, matches              | not compared                         | owner, replayed           |
+| Ethernaut 12 Privacy                  | yes, 2026-12-09                                | compared, matches              | not compared                         | owner, replayed           |
+| Ethernaut 13 GatekeeperOne            | yes, 2026-12-09                                | compared, matches              | not compared                         | owner, replayed           |
+| Ethernaut 14 GatekeeperTwo            | yes, 2026-12-09                                | compared, matches              | not compared                         | owner, replayed           |
+| Ethernaut 15 NaughtCoin               | yes, 2026-12-09                                | compared, matches              | not compared                         | owner, replayed           |
+| Ethernaut 16 Preservation             | yes, 2026-12-09                                | compared, matches              | not compared                         | owner, replayed           |
+| Ethernaut 17 Recovery                 | yes, 2026-12-09                                | compared, matches              | not compared                         | owner, replayed           |
+| Ethernaut 18 MagicNum                 | yes, 2026-12-09                                | compared, matches              | not compared                         | owner, replayed           |
+| Ethernaut 19 AlienCodex               | yes, 2026-12-09                                | compared, matches              | not compared                         | owner, replayed           |
+| Ethernaut 20 Denial                   | yes, 2026-12-09                                | compared, matches              | not compared                         | owner, replayed           |
+| Ethernaut 21 Shop                     | yes, 2026-12-09                                | compared, matches              | not compared                         | owner, replayed           |
+| Ethernaut 22 Dex                      | yes, 2026-12-09                                | compared, matches              | not compared                         | owner, replayed           |
+| Ethernaut 23 DexTwo                   | yes, 2026-12-09                                | compared, matches              | not compared                         | owner, replayed           |
+| Ethernaut 24 PuzzleWallet             | yes, 2026-12-09                                | compared, matches              | not compared                         | owner, replayed           |
+| Ethernaut 25 Motorbike                | yes, 2026-12-09                                | compared, differs              | not compared                         | owner, harness check only |
+| Ethernaut 26 DoubleEntryPoint         | yes, 2026-12-09                                | compared, matches              | not compared                         | owner, replayed           |
+| Ethernaut 27 GoodSamaritan            | yes, 2026-12-09                                | compared, matches              | upstream asserts unsolved only       | none                      |
+| Ethernaut 28 GatekeeperThree          | yes, 2026-12-09                                | compared, matches              | upstream asserts unsolved only       | none                      |
+| Ethernaut 29 Switch                   | yes, 2026-12-09                                | compared, matches              | upstream asserts unsolved only       | none                      |
+| Ethernaut 30 HigherOrder              | yes, 2026-12-09                                | compared, matches              | upstream asserts unsolved only       | none                      |
+| Ethernaut 31 Stake                    | yes, 2026-12-09                                | compared, matches              | upstream asserts unsolved only       | none                      |
+| Ethernaut 32 Impersonator             | yes, 2026-12-09                                | compared, matches              | compared, factory mirrored           | none                      |
+| Ethernaut 33 Magic Animal Carousel    | yes, 2026-12-09                                | compared, matches              | upstream contract deployed unchanged | none                      |
+| Ethernaut 34 Bet House                | yes, 2026-12-09                                | compared, matches              | upstream asserts unsolved only       | none                      |
+| Ethernaut 35 Elliptic Token           | yes, 2026-12-09                                | compared, matches              | compared, factory mirrored           | none                      |
+| Ethernaut 36 Cashback                 | yes, 2026-12-09                                | compared, matches              | compared, factory mirrored           | none                      |
+| Ethernaut 37 Impersonator Two         | yes, 2026-12-09                                | compared, matches              | upstream asserts unsolved only       | none                      |
+| Ethernaut 38 UniqueNFT                | yes, 2026-12-09                                | compared, matches              | no upstream test file                | none                      |
+| Ethernaut 39 Forger                   | yes, 2026-12-09                                | compared, matches              | no upstream test file                | none                      |
+| Ethernaut 40 NotOptimisticPortal      | yes, 2026-12-09                                | compared, matches              | no upstream test file                | none                      |
+| Paradigm 2023 Hello World             | yes, 2026-12-09                                | by construction (`isSolved()`) | by construction, no upstream test    | none                      |
+| Damn Vulnerable DeFi 1 Unstoppable    | yes, 2026-12-09                                | compared, matches              | compared, matches                    | none                      |
+| Damn Vulnerable DeFi 2 Naive Receiver | yes, 2026-12-09                                | compared, matches              | compared, matches                    | none                      |
+| Damn Vulnerable DeFi 3 Truster        | yes, 2026-12-09                                | compared, matches              | compared, matches                    | none                      |
+| Damn Vulnerable DeFi 4 Side Entrance  | yes, 2026-12-09                                | compared, matches              | compared, matches                    | none                      |
+| Damn Vulnerable DeFi 5 The Rewarder   | yes, 2026-12-09                                | compared, matches              | compared, matches                    | none                      |
+| Damn Vulnerable DeFi 6 Selfie         | yes, 2026-12-09                                | compared, matches              | compared, matches                    | none                      |
+| Damn Vulnerable DeFi 7 Compromised    | yes, 2026-12-09                                | compared, matches              | compared, matches                    | none                      |
+| Damn Vulnerable DeFi 8 Puppet         | yes, 2026-12-09                                | compared, matches              | compared, matches                    | none                      |
+| Damn Vulnerable DeFi 9 PuppetV2       | yes, 2026-12-09                                | compared, matches              | compared, matches                    | none                      |
+| Damn Vulnerable DeFi 10 FreeRider     | yes, 2026-12-09                                | compared, matches              | compared, matches                    | none                      |
+| Damn Vulnerable DeFi 11 Backdoor      | yes, 2026-12-09                                | compared, matches              | compared, matches                    | none                      |
+| Damn Vulnerable DeFi 12 Climber       | yes, 2026-12-09                                | compared, matches              | compared, matches                    | none                      |
+| Damn Vulnerable DeFi 13 Wallet Mining | yes, 2026-12-09                                | compared, more lenient         | compared, matches                    | none                      |
+| Damn Vulnerable DeFi 14 PuppetV3      | fork test, deployed and unsolved on 2026-12-08 | compared, matches              | fork test needs an archive node      | none                      |
+| Damn Vulnerable DeFi 15 ABI Smuggling | yes, 2026-12-09                                | compared, matches              | compared, matches                    | none                      |
+| Damn Vulnerable DeFi 16 Shards        | yes, 2026-12-09                                | compared, matches              | compared, matches                    | none                      |
+
+## Solana
+
+| Level                   | Deploy + fresh                   | Check                                                                                                   | Solve on record                                      |
+| ----------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
+| Ackee 1 Ancient Vault   | yes, CI's isolated Surfpool test | public hash commitment, found verbatim in the deployed level 2 program, plus the vault on chain         | owner, recorded before the answer gate; not replayed |
+| Ackee 2 Monster Battle  | yes, CI's isolated Surfpool test | public hash commitment, found verbatim in the deployed level 3 program, plus `reveal_secret` succeeding | none                                                 |
+| Ackee 3 Hidden Faction  | yes, CI's isolated Surfpool test | the program's own `show_faction_secret` with the submitted answer                                       | none                                                 |
+| Ackee 4 Vesting         | yes, CI's isolated Surfpool test | the program's own `reveal_secret` with the submitted answer                                             | none                                                 |
+| Ackee 5 Guardian Escrow | yes, CI's isolated Surfpool test | the program's own `obtain_secret` with the submitted answer                                             | none                                                 |
+
+## Sui levels in the test suite
+
+| Level                     | Deploy + fresh          | Check                                                                            | Solve on record |
+| ------------------------- | ----------------------- | -------------------------------------------------------------------------------- | --------------- |
+| lets-ctf check_in         | yes, live localnet test | the shared counter the program increments is above zero                          | none            |
+| mysten-ctf lootboxes      | yes, live localnet test | the offender owns a flag of the package's type, as the upstream README describes | none            |
+| mysten-ctf sabotage_arena | yes, live localnet test | fewer flags remain than at setup                                                 | none            |
+| mysten-ctf moving_window  | yes, live localnet test | the offender owns a flag of the package's type, as the upstream README describes | none            |
+
+## What is not verified
+
+Solve-based verification for every level whose last column reads `none`, and the
+deployment of Curvy Puppet, which has no row above. The reference solves that
+upstream ships for Ethernaut and mysten-ctf exist but were not run from the
+session that recorded this guide.

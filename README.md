@@ -24,6 +24,7 @@ for deployment and play:
 - [Ethereum](docs/ethereum.md)
 - [Solana](docs/solana.md)
 - [How the chain models compare](docs/chain-models.md)
+- [What is verified about each level](docs/verification.md)
 
 ## Level status
 
@@ -35,44 +36,11 @@ recorded solve on the current setup, there is no automated solve check, and any
 such row can hide a broken setup. Update the row in the commit that records a
 solve.
 
-A setup check means the level deployed on an isolated chain and its completion
-check reported unsolved on a fresh instance. It is not a solve. The Ethereum
-rows that need no fork passed that on 2026-12-08 through `ethernaut_all_fresh`,
-`ethernaut_fresh_checks`, `dvd_all_fresh` and `dvd_fresh_checks`, which CI runs
-on every push. The fork-only rows, PuppetV3 and Curvy Puppet, have fork tests
-that need an archive node; Curvy Puppet has no row here. The Ackee rows are
-covered by CI's isolated Surfpool test, last seen green on master at 2aa367a.
-The Ackee 1 and 2 answer checks compare against public hash commitments; on
-2026-12-08 each was found verbatim in the deployed program that applies it, so
-the harness judges those answers by the same commitment the chain does.
-
-A predicate comparison is not a solve. On 2026-12-08 the completion checks of
-all 40 Ethernaut levels were compared with each upstream factory's
-`validateInstance` and those of all 16 Damn Vulnerable DeFi levels with each
-test's `_isSolved`. Three differ from upstream: Wallet Mining and King accept a
-little more than upstream does, and Motorbike tests a different condition, so a
-solve the harness accepts there may not satisfy upstream. The Paradigm levels
-need no comparison: their checks call each challenge's own on-chain
-`isSolved()`.
-
-The initial state of the 15 Damn Vulnerable DeFi levels other than Curvy Puppet
-was compared with each upstream test's setup constants on 2026-12-08: token
-supplies, pool and vault balances, reserves, prices and distribution amounts
-match. For Ethernaut 27-37 the upstream initial-state tests assert only that the
-instance starts unsolved, which the fresh checks cover, except for Impersonator,
-Elliptic Token and Cashback, whose factory setups the harness mirrors with the
-same constants, and Magic Animal Carousel, which deploys upstream's own contract
-unchanged. UniqueNFT, Forger and NotOptimisticPortal have no upstream test file
-in the pinned checkout. Upstream's own setup-only test, `testInit`, passes for
-all 38 levels that have one (2026-12-08). Damn Vulnerable DeFi's
-`test_assertInitialState` passes for the 16 levels that need no fork
-(2026-12-09); the two fork-only ones need an archive node. Paradigm 2023 Hello
-World ships no test; the harness deploys it exactly as upstream does, with no
-constructor arguments, and its check is the challenge's own `isSolved()`. The
-four Sui levels in the test suite check on-chain state: owning a flag of the
-package's type for lootboxes and moving_window, which is what their upstream
-READMEs describe; fewer flags remaining than at setup for sabotage_arena; and
-the shared counter above zero for check_in.
+What is verified about each level, per level, is recorded in
+[the verification guide](docs/verification.md): deployment and
+unsolved-on-fresh, the completion check against upstream, the initial state
+against upstream, and whether a solve was ever run. The guide also lists what is
+not verified.
 
 ### Ethereum
 
