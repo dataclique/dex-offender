@@ -44,10 +44,11 @@ that need an archive node; Curvy Puppet has no row here. The Ackee rows are
 covered by CI's isolated Surfpool test, last seen green on master at 2aa367a.
 
 A predicate comparison is not a solve. On 2026-12-08 the completion checks of
-Ethernaut 27-40 were compared with each upstream factory's `validateInstance`
-and those of all 16 Damn Vulnerable DeFi levels with each test's `_isSolved`.
-They match on the substance; the one difference found is that the Wallet Mining
-check omits upstream's nonce limits. Ethernaut 1-26 were not compared.
+all 40 Ethernaut levels were compared with each upstream factory's
+`validateInstance` and those of all 16 Damn Vulnerable DeFi levels with each
+test's `_isSolved`. Three differ from upstream: Wallet Mining and King accept a
+little more than upstream does, and Motorbike tests a different condition, so a
+solve the harness accepts there may not satisfy upstream.
 
 ### Ethereum
 
