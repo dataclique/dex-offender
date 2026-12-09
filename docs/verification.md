@@ -11,7 +11,7 @@ the last column says so.
   Paradigm 2023 Hello World included (`hello_world_fresh`), is covered by
   `ethernaut_all_fresh` (40 tests), `ethernaut_fresh_checks` (8),
   `dvd_all_fresh` (11) and `dvd_fresh_checks` (6), all green on 2026-12-09, plus
-  `paradigm_all_fresh` (34) for the levels the runner does not play. CI runs
+  `paradigm_all_fresh` (32) for the levels the runner does not play. CI runs
   them on every push but has not run on this tree.
 - **Check vs upstream**: the harness's completion check compared with the
   challenge's own predicate: `validateInstance` for Ethernaut, `_isSolved` for
@@ -125,22 +125,25 @@ forks at block 20190356, deeper than any free public endpoint served on
 
 `deploy_levels` also deploys the Paradigm 2021, 2022 and 2023 suites and Damn
 Vulnerable DeFi's Withdrawal. None of them had a fresh-state check before
-2026-12-09, when `paradigm_all_fresh` was added; all of its 34 tests pass. Their
+2026-12-09, when `paradigm_all_fresh` was added; all of its 32 tests pass. Their
 completion checks call each challenge's own `isSolved()`, so the predicate
 comparison is by construction.
 
-| Suite                | Levels                                                                                                                                                                                       | Deploy + fresh                                         |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| Paradigm 2021        | hello, babyrev, babysandbox, bank, bouncer, broker, farmer, jop, lockbox, market, rever, secure, swap, vault, yield_aggregator                                                               | yes, all 15, 2026-12-09                                |
-| Paradigm 2021        | upgrade                                                                                                                                                                                      | fork test, deploys and unsolved on 2026-12-08          |
-| Paradigm 2022        | fun_reversing_challenge, just_in_time, lockbox2, merkledrop, random, sourcecode, vanity                                                                                                      | yes, all 7, 2026-12-09                                 |
-| Paradigm 2022        | electric_sheep, hint_finance, rescue, stealing_sats                                                                                                                                          | fork tests, deploy and unsolved on 2026-12-08          |
-| Paradigm 2023        | black_sheep, cosmic_radiation, dai_plus_plus, dragon_tyrant, dropper, enterprise_blockchain, free_real_estate, hopping_into_place, one_hundred_percent, skill_based_game, suspicious_charity | yes, all 11, 2026-12-09                                |
-| Paradigm 2023        | grains_of_sand                                                                                                                                                                               | fork test, deploys and unsolved on 2026-12-09          |
-| Paradigm 2023        | dodont                                                                                                                                                                                       | fork test: real DVM holding WETH, unsolved, 2026-12-09 |
-| Damn Vulnerable DeFi | withdrawal                                                                                                                                                                                   | yes, 2026-12-09                                        |
+| Suite                | Levels                                                                                                                                    | Deploy + fresh                                                     |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------ |
+| Paradigm 2021        | hello, babyrev, babysandbox, bank, bouncer, broker, farmer, jop, lockbox, market, rever, secure, swap, vault, yield_aggregator            | yes, all 15, 2026-12-09                                            |
+| Paradigm 2021        | upgrade                                                                                                                                   | fork test, deploys and unsolved on 2026-12-08                      |
+| Paradigm 2022        | fun_reversing_challenge, just_in_time, lockbox2, merkledrop, random, sourcecode, vanity                                                   | yes, all 7, 2026-12-09                                             |
+| Paradigm 2022        | electric_sheep, hint_finance, rescue, stealing_sats                                                                                       | fork tests, deploy and unsolved on 2026-12-08                      |
+| Paradigm 2023        | cosmic_radiation, dai_plus_plus, dragon_tyrant, dropper, enterprise_blockchain, free_real_estate, one_hundred_percent, suspicious_charity | yes, all 8, 2026-12-09                                             |
+| Paradigm 2023        | black_sheep                                                                                                                               | plain-chain test passes by accident; setup is a stub, see below    |
+| Paradigm 2023        | grains_of_sand                                                                                                                            | fork test, deploys and unsolved on 2026-12-09                      |
+| Paradigm 2023        | dodont                                                                                                                                    | fork test: real DVM holding WETH, unsolved, 2026-12-09             |
+| Paradigm 2023        | skill_based_game                                                                                                                          | fork test: real blackjack contract funded, unsolved, 2026-12-09    |
+| Paradigm 2023        | hopping_into_place                                                                                                                        | fork test: real bridge, player is governance, unsolved, 2026-12-09 |
+| Damn Vulnerable DeFi | withdrawal                                                                                                                                | yes, 2026-12-09                                                    |
 
-Two findings from that run:
+Five findings from that run:
 
 - Dropper's check was wrong: it treated any score above zero as solved, but the
   challenge is king-of-the-hill and a fresh instance holds the maximum score.
@@ -152,8 +155,21 @@ Two findings from that run:
   the DVM from its canonical template, initialize and fund it, buy shares, then
   deploy the challenge against it. The fork test asserts a real DVM holding WETH
   and an unsolved instance, and passes.
-
-None of these levels has a solve on record.
+- Skill Based Game and Hopping Into Place had the same defect: each challenge
+  was deployed against the zero address instead of the canonical mainnet
+  contract it watches. Both now mirror upstream's deploy scripts on a fork, fund
+  the real contract, and for Hopping Into Place hand bridge governance to the
+  player as upstream does. The fork test requires the real contract, funded, and
+  an unsolved instance, and passes.
+- Suspicious Charity's check always returned false, so the level could never be
+  completed. It now sums the player's `Donated` logs from the charity and
+  requires more than 1e26, as upstream's off-chain watcher does; the summing is
+  unit-tested and the fresh test passes.
+- Black Sheep's setup is still a stub. Upstream compiles its SimpleBank helper
+  from Huff through Foundry-only cheatcodes at deploy time, and the locked flake
+  ships no Huff compiler, so the helper cannot be built here. The challenge is
+  deployed against the zero address and the plain-chain test passes only because
+  the zero address's balance is zero. Not solvable as set up.
 
 ## What is not verified
 
