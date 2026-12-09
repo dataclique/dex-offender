@@ -48,7 +48,9 @@ all 40 Ethernaut levels were compared with each upstream factory's
 `validateInstance` and those of all 16 Damn Vulnerable DeFi levels with each
 test's `_isSolved`. Three differ from upstream: Wallet Mining and King accept a
 little more than upstream does, and Motorbike tests a different condition, so a
-solve the harness accepts there may not satisfy upstream.
+solve the harness accepts there may not satisfy upstream. The Paradigm levels
+need no comparison: their checks call each challenge's own on-chain
+`isSolved()`.
 
 ### Ethereum
 
