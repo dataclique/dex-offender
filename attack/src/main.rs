@@ -339,8 +339,87 @@ fn learnings_for(name: &str) -> Option<&'static str> {
         .filter(|text| !text.is_empty())
 }
 
+/// What the Solana runner prints for a level's outcome: the lines, whether
+/// the level counts as solved, and whether the run continues.
+fn solana_status(
+    outcome: &Outcome,
+    label: &str,
+    hint: Option<&str>,
+    solved: usize,
+) -> (Vec<String>, bool, bool) {
+    let stop = |status: String| {
+        (
+            vec![
+                status,
+                format!("\n{BOLD}Next up:{RESET} {label}"),
+                format!("{BOLD}Progress: {solved}/5 solved{RESET}"),
+            ],
+            false,
+            false,
+        )
+    };
+    match outcome {
+        Outcome::AlreadySolved => (
+            vec![format!("{DIM}✓ {label} - already solved{RESET}")],
+            true,
+            true,
+        ),
+        Outcome::NewlySolved => (
+            vec![
+                congratulations_text(label),
+                format!("{GREEN}✓ {label} - solved just now{RESET}"),
+            ],
+            true,
+            true,
+        ),
+        Outcome::Unsolved => {
+            let (mut lines, counted, go_on) =
+                stop(format!("{YELLOW}✗ {label} - not solved yet{RESET}"));
+            if let Some(hint) = hint {
+                lines.insert(1, format!("{DIM}{hint}{RESET}"));
+            }
+            (lines, counted, go_on)
+        }
+        Outcome::Rejected => stop(format!(
+            "{YELLOW}✗ {label} - the submitted answer was rejected{RESET}"
+        )),
+        Outcome::Objective => stop(format!(
+            "{YELLOW}✗ {label} - answer accepted; the on-chain objective is not met yet{RESET}"
+        )),
+        Outcome::Uncheckable(reason) => (
+            vec![
+                format!(
+                    "{RED}! {label} - cannot check: {}{RESET}",
+                    failure_text(reason)
+                ),
+                format!("{YELLOW}Blocked at: {label}{RESET}"),
+                format!("{BOLD}Progress: {solved}/5 solved{RESET}"),
+            ],
+            false,
+            false,
+        ),
+        Outcome::Failed(reason) => (
+            vec![
+                format!(
+                    "{RED}! {label} - attack failed: {}{RESET}",
+                    failure_text(reason)
+                ),
+                format!("\n{BOLD}Next up:{RESET} {label}"),
+                format!("{BOLD}Progress: {solved}/5 solved{RESET}"),
+            ],
+            false,
+            false,
+        ),
+    }
+}
+
 fn congratulations(name: &str) {
-    println!(
+    println!("{}", congratulations_text(name));
+}
+
+/// The banner shown right after a level is newly solved.
+fn congratulations_text(name: &str) -> String {
+    format!(
         "
 {GREEN}{BOLD}-------------------------------------
 //////     CONGRATULATIONS     //////
@@ -353,7 +432,7 @@ youpassedthelevelyoupassedthelevelyou
 passedthelevelyoupassedthelevelyoupas
 sedthelevelyoupassedthelevelyoupassed
 -------------------------------------{RESET}"
-    );
+    )
 }
 
 /// Play one level in order. Returns false when the run stops here.
@@ -510,57 +589,16 @@ async fn solana_track() -> eyre::Result<()> {
                     }
                 }
             };
-            match outcome {
-                Outcome::AlreadySolved => {
-                    println!("{DIM}✓ {label} — already solved{RESET}");
-                    solved += 1;
-                }
-                Outcome::NewlySolved => {
-                    congratulations(label);
-                    println!("{GREEN}✓ {label} — solved just now{RESET}");
-                    solved += 1;
-                }
-                Outcome::Unsolved => {
-                    println!("{YELLOW}✗ {label} — not solved yet{RESET}");
-                    if let Some(hint) = hint {
-                        println!("{DIM}{hint}{RESET}");
-                    }
-                    println!("\n{BOLD}Next up:{RESET} {label}");
-                    println!(
-                        "{DIM}Progress: {solved}/5 enabled levels solved{RESET}"
-                    );
-                    return Ok(());
-                }
-                Outcome::Rejected => {
-                    println!("{YELLOW}✗ {label} — the submitted answer was rejected{RESET}");
-                    println!("\n{BOLD}Next up:{RESET} {label}");
-                    println!("{BOLD}Progress: {solved}/5 solved{RESET}");
-                    return Ok(());
-                }
-                Outcome::Objective => {
-                    println!("{YELLOW}✗ {label} — answer accepted; the on-chain objective is not met yet{RESET}");
-                    println!("\n{BOLD}Next up:{RESET} {label}");
-                    println!("{BOLD}Progress: {solved}/5 solved{RESET}");
-                    return Ok(());
-                }
-                Outcome::Uncheckable(reason) => {
-                    println!(
-                        "{RED}! {label} — cannot check: {}{RESET}",
-                        failure_text(&reason)
-                    );
-                    println!("{YELLOW}Blocked at: {label}{RESET}");
-                    println!("{BOLD}Progress: {solved}/5 solved{RESET}");
-                    return Ok(());
-                }
-                Outcome::Failed(reason) => {
-                    println!(
-                        "{RED}! {label} — attack failed: {}{RESET}",
-                        failure_text(&reason)
-                    );
-                    println!("\n{BOLD}Next up:{RESET} {label}");
-                    println!("{BOLD}Progress: {solved}/5 solved{RESET}");
-                    return Ok(());
-                }
+            let (lines, counted, go_on) =
+                solana_status(&outcome, label, hint, solved);
+            for line in &lines {
+                println!("{line}");
+            }
+            if counted {
+                solved += 1;
+            }
+            if !go_on {
+                return Ok(());
             }
         }};
     }
@@ -778,6 +816,82 @@ mod tests {
         process::{Child, Command, Stdio},
         time::Duration,
     };
+
+    #[test]
+    fn a_rejected_answer_is_named_and_gets_no_submit_hint() {
+        let (lines, counted, go_on) = solana_status(
+            &Outcome::Rejected,
+            "Ackee 1",
+            Some("call submit_answer!"),
+            0,
+        );
+        let text = lines.join("\n");
+        assert!(text.contains("the submitted answer was rejected"), "{text}");
+        assert!(!text.contains("submit_answer"), "{text}");
+        assert!(
+            lines
+                .iter()
+                .any(|line| line.contains("Next up:")
+                    && line.contains("Ackee 1")),
+            "{text}"
+        );
+        assert!(!counted && !go_on);
+    }
+
+    #[test]
+    fn an_accepted_answer_with_unmet_objective_says_so() {
+        let (lines, counted, go_on) =
+            solana_status(&Outcome::Objective, "Ackee 1", None, 1);
+        let text = lines.join("\n");
+        assert!(text.contains("answer accepted"), "{text}");
+        assert!(text.contains("Progress: 1/5 solved"), "{text}");
+        assert!(!counted && !go_on);
+    }
+
+    #[test]
+    fn a_missing_answer_keeps_the_submit_hint() {
+        let (lines, counted, go_on) = solana_status(
+            &Outcome::Unsolved,
+            "Ackee 1",
+            Some("call submit_answer!"),
+            0,
+        );
+        let text = lines.join("\n");
+        assert!(
+            text.contains("not solved yet") && text.contains("submit_answer!"),
+            "{text}"
+        );
+        assert!(!counted && !go_on);
+    }
+
+    #[test]
+    fn solved_levels_count_and_let_the_run_continue() {
+        let (_, counted, go_on) =
+            solana_status(&Outcome::AlreadySolved, "Ackee 1", None, 0);
+        assert!(counted && go_on);
+        let (lines, counted, go_on) =
+            solana_status(&Outcome::NewlySolved, "Ackee 1", None, 0);
+        assert!(lines.join("\n").contains("CONGRATULATIONS"));
+        assert!(counted && go_on);
+    }
+
+    #[test]
+    fn an_uncheckable_level_is_blocked_not_skipped() {
+        let (lines, counted, go_on) = solana_status(
+            &Outcome::Uncheckable("rpc down".into()),
+            "Ackee 2",
+            None,
+            1,
+        );
+        let text = lines.join("\n");
+        assert!(
+            text.contains("cannot check: rpc down")
+                && lines.iter().any(|line| line.contains("Blocked at:")
+                    && line.contains("Ackee 2")),
+            "{text}"
+        );
+        assert!(!counted && !go_on);
+    }
 
     #[test]
     fn failure_text_keeps_every_error_line() {
