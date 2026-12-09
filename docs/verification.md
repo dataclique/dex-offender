@@ -35,9 +35,12 @@ Upstream's own setup-only tests were also run. Ethernaut's `testInit` passes for
 the 38 levels that have a test file. Damn Vulnerable DeFi's
 `test_assertInitialState` passes for the 16 suites that need no fork, one more
 than the runner plays because it includes Withdrawal; the two fork-only suites,
-PuppetV3 and Curvy Puppet, failed for lack of an archive node. Curvy Puppet
-forks at block 20190356, deeper than any free public endpoint served on
-2026-12-08, and its deployment is unverified.
+PuppetV3 and Curvy Puppet, could not run for lack of an archive node on
+2026-12-08. Curvy Puppet forks at block 20190356, deeper than any free public
+endpoint served that day; on 2026-12-09 `eth-mainnet.public.blastapi.io` served
+it and the harness's fork test passed, so Curvy Puppet's deployment is verified
+below. Upstream's own `test_assertInitialState` for the two fork-only suites
+still has no recorded run.
 
 ## Ethereum
 
@@ -98,6 +101,7 @@ forks at block 20190356, deeper than any free public endpoint served on
 | Damn Vulnerable DeFi 12 Climber       | yes, 2026-12-09                                | compared, matches              | compared, matches                                          | none                      |
 | Damn Vulnerable DeFi 13 Wallet Mining | yes, 2026-12-09                                | compared, more lenient         | compared, matches                                          | none                      |
 | Damn Vulnerable DeFi 14 PuppetV3      | fork test, deployed and unsolved on 2026-12-08 | compared, matches              | fork test needs an archive node                            | none                      |
+| Damn Vulnerable DeFi Curvy Puppet     | fork test, deployed and unsolved on 2026-12-09 | compared, matches              | fork test needs an archive node                            | none                      |
 | Damn Vulnerable DeFi 15 ABI Smuggling | yes, 2026-12-09                                | compared, matches              | compared, matches                                          | none                      |
 | Damn Vulnerable DeFi 16 Shards        | yes, 2026-12-09                                | compared, matches              | compared, matches                                          | none                      |
 
@@ -105,7 +109,7 @@ forks at block 20190356, deeper than any free public endpoint served on
 
 | Level                                          | Deploy + fresh                      | Check                                                                                                                    | Solve on record                                      |
 | ---------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
-| Ackee 1 Ancient Vault                          | yes, CI's isolated Surfpool test    | public hash commitment, found verbatim in the deployed level 2 program, plus the vault on chain                          | owner, recorded before the answer gate; not replayed |
+| Ackee 1 Ancient Vault                          | yes, CI's isolated Surfpool test    | public hash commitment, found verbatim in the deployed level 2 program; the pair alone completes the level               | owner, recorded before the answer gate; not replayed |
 | Ackee 2 Monster Battle                         | yes, CI's isolated Surfpool test    | public hash commitment, found verbatim in the deployed level 3 program, plus `reveal_secret` succeeding                  | none                                                 |
 | Ackee 3 Hidden Faction                         | yes, CI's isolated Surfpool test    | the program's own `show_faction_secret` with the submitted answer                                                        | none                                                 |
 | Ackee 4 Vesting                                | yes, CI's isolated Surfpool test    | the program's own `reveal_secret` with the submitted answer                                                              | none                                                 |
@@ -177,7 +181,6 @@ Five findings from that run:
 
 ## What is not verified
 
-Solve-based verification for every level whose last column reads `none`, and the
-deployment of Curvy Puppet, which has no row above. The reference solves that
-upstream ships for Ethernaut and mysten-ctf exist but were not run from the
-session that recorded this guide.
+Solve-based verification for every level whose last column reads `none`. The
+reference solves that upstream ships for Ethernaut and mysten-ctf exist but were
+not run from the session that recorded this guide.
