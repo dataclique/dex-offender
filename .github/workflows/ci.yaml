@@ -115,3 +115,14 @@ jobs:
           nix --accept-flake-config develop --impure -c cargo run -p ctf --bin deploy_levels --locked -- ethereum
           nix --accept-flake-config develop --impure -c cargo test -p ctf --test solana_localnet --locked -- --ignored --nocapture
           nix --accept-flake-config develop --impure -c cargo run --locked -- --help
+
+      - name: Deploy the Sui levels on an isolated localnet
+        # Each test starts its own localnet from the dev shell's pinned `sui`
+        # and tears it down; the feature gate keeps the sui-sdk dependency
+        # out of the default build. Serial: one localnet per scratch dir.
+        shell: bash
+        run: |
+          nix --accept-flake-config develop --impure -c cargo test -p ctf --features sui --locked \
+            --test sui_smoke --test sui_core --test sui_check_in --test sui_lootboxes \
+            --test sui_moving_window --test sui_sabotage_arena --test sui_sdk_boundary \
+            -- --test-threads=1
