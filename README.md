@@ -63,7 +63,8 @@ instance starts unsolved, which the fresh checks cover, except for Impersonator,
 Elliptic Token and Cashback, whose factory setups the harness mirrors with the
 same constants, and Magic Animal Carousel, which deploys upstream's own contract
 unchanged. UniqueNFT, Forger and NotOptimisticPortal have no upstream test file
-in the pinned checkout.
+in the pinned checkout. Upstream's own setup-only test, `testInit`, passes for
+all 38 levels that have one (2026-12-08).
 
 ### Ethereum
 
