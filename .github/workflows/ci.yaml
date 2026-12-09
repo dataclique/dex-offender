@@ -92,6 +92,14 @@ jobs:
       - name: Lint
         run: nix --accept-flake-config develop --impure -c cargo clippy --workspace --all-targets --locked -- -D warnings
 
+      - name: Unit tests and CPI client interfaces
+        # attack's full Ethernaut run replays the player's node and belongs to
+        # the owner's machine, not CI; everything else is offline.
+        shell: bash
+        run: |
+          nix --accept-flake-config develop --impure -c cargo test --workspace --exclude attack --locked --lib --test interface
+          nix --accept-flake-config develop --impure -c cargo test -p attack --locked --lib -- --skip ethereum::ethernaut::tests::attack
+
       # Fresh-state checks: every non-fork level must deploy on an owned
       # Anvil and report unsolved, including the DVD and Hello World
       # levels that have no dedicated state assertions.
