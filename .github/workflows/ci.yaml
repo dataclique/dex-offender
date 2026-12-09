@@ -99,6 +99,11 @@ jobs:
         run: |
           nix --accept-flake-config develop --impure -c cargo test --workspace --exclude attack --locked --lib --test interface
           nix --accept-flake-config develop --impure -c cargo test -p attack --locked --lib -- --skip ethereum::ethernaut::tests::attack
+          nix --accept-flake-config develop --impure -c cargo test -p ctf --locked \
+            --test paradigm_2021 --test paradigm_2022 --test deploy_levels --test hana \
+            --test ackee_debug --test ctfs_json_paths --test role_senders --test raw_deploy_smoke \
+            --test plant_uniswap_factory --test recovery_level --test broker_deploy \
+            --test farmer_deploy --test swap_deploy --test wallet_mining -- --test-threads=1
 
       # Fresh-state checks: every non-fork level must deploy on an owned
       # Anvil and report unsolved, including the DVD and Hello World
