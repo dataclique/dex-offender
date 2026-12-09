@@ -70,65 +70,65 @@ all 38 levels that have one (2026-12-08). Damn Vulnerable DeFi's
 
 ### Ethereum
 
-| Level                                 | Solve claim  | Source                                                                 |
-| ------------------------------------- | ------------ | ---------------------------------------------------------------------- |
-| Ethernaut 1 Fallback                  | repo         | hack01_fallback.rs; replayed and solved on a scratch chain, 2026-12-08 |
-| Ethernaut 2 Fallout                   | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08     |
-| Ethernaut 3 Coin Flip                 | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08     |
-| Ethernaut 4 Telephone                 | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08     |
-| Ethernaut 5 Token                     | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08     |
-| Ethernaut 6 Delegation                | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08     |
-| Ethernaut 7 Force                     | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08     |
-| Ethernaut 8 Vault                     | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08     |
-| Ethernaut 9 King                      | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08     |
-| Ethernaut 10 Re-entrancy              | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08     |
-| Ethernaut 11 Elevator                 | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08     |
-| Ethernaut 12 Privacy                  | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08     |
-| Ethernaut 13 GatekeeperOne            | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08     |
-| Ethernaut 14 GatekeeperTwo            | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08     |
-| Ethernaut 15 NaughtCoin               | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08     |
-| Ethernaut 16 Preservation             | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08     |
-| Ethernaut 17 Recovery                 | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08     |
-| Ethernaut 18 MagicNum                 | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08     |
-| Ethernaut 19 AlienCodex               | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08     |
-| Ethernaut 20 Denial                   | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08     |
-| Ethernaut 21 Shop                     | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08     |
-| Ethernaut 22 Dex                      | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08     |
-| Ethernaut 23 DexTwo                   | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08     |
-| Ethernaut 24 PuzzleWallet             | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08     |
-| Ethernaut 25 Motorbike                | none         | owner commit reports the chain setup blocks it (EIP-6780)              |
-| Ethernaut 26 DoubleEntryPoint         | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08     |
-| Ethernaut 27 GoodSamaritan            | none         |                                                                        |
-| Ethernaut 28 GatekeeperThree          | none         |                                                                        |
-| Ethernaut 29 Switch                   | none         |                                                                        |
-| Ethernaut 30 HigherOrder              | none         |                                                                        |
-| Ethernaut 31 Stake                    | none         |                                                                        |
-| Ethernaut 32 Impersonator             | none         |                                                                        |
-| Ethernaut 33 Magic Animal Carousel    | none         |                                                                        |
-| Ethernaut 34 Bet House                | none         |                                                                        |
-| Ethernaut 35 Elliptic Token           | none         |                                                                        |
-| Ethernaut 36 Cashback                 | none         |                                                                        |
-| Ethernaut 37 Impersonator Two         | none         |                                                                        |
-| Ethernaut 38 UniqueNFT                | none         |                                                                        |
-| Ethernaut 39 Forger                   | none         |                                                                        |
-| Ethernaut 40 NotOptimisticPortal      | none         |                                                                        |
-| Paradigm 2023 Hello World             | none         |                                                                        |
-| Damn Vulnerable DeFi 1 Unstoppable    | none         |                                                                        |
-| Damn Vulnerable DeFi 2 Naive Receiver | none         |                                                                        |
-| Damn Vulnerable DeFi 3 Truster        | none         |                                                                        |
-| Damn Vulnerable DeFi 4 Side Entrance  | none         |                                                                        |
-| Damn Vulnerable DeFi 5 The Rewarder   | none         |                                                                        |
-| Damn Vulnerable DeFi 6 Selfie         | none         |                                                                        |
-| Damn Vulnerable DeFi 7 Compromised    | none         |                                                                        |
-| Damn Vulnerable DeFi 8 Puppet         | none         |                                                                        |
-| Damn Vulnerable DeFi 9 PuppetV2       | none         |                                                                        |
-| Damn Vulnerable DeFi 10 FreeRider     | none         |                                                                        |
-| Damn Vulnerable DeFi 11 Backdoor      | none         |                                                                        |
-| Damn Vulnerable DeFi 12 Climber       | none         |                                                                        |
-| Damn Vulnerable DeFi 13 Wallet Mining | none         |                                                                        |
-| Damn Vulnerable DeFi 14 PuppetV3      | none         |                                                                        |
-| Damn Vulnerable DeFi 15 ABI Smuggling | none         |                                                                        |
-| Damn Vulnerable DeFi 16 Shards        | none         |                                                                        |
+| Level                                 | Solve claim  | Source                                                                                             |
+| ------------------------------------- | ------------ | -------------------------------------------------------------------------------------------------- |
+| Ethernaut 1 Fallback                  | repo         | hack01_fallback.rs; replayed and solved on a scratch chain, 2026-12-08                             |
+| Ethernaut 2 Fallout                   | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 3 Coin Flip                 | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 4 Telephone                 | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 5 Token                     | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 6 Delegation                | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 7 Force                     | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 8 Vault                     | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 9 King                      | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 10 Re-entrancy              | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 11 Elevator                 | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 12 Privacy                  | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 13 GatekeeperOne            | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 14 GatekeeperTwo            | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 15 NaughtCoin               | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 16 Preservation             | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 17 Recovery                 | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 18 MagicNum                 | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 19 AlienCodex               | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 20 Denial                   | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 21 Shop                     | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 22 Dex                      | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 23 DexTwo                   | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 24 PuzzleWallet             | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 25 Motorbike                | owner commit | gleb/solutions; satisfied the harness check on the 2026-12-08 replay, see the Motorbike note above |
+| Ethernaut 26 DoubleEntryPoint         | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 27 GoodSamaritan            | none         |                                                                                                    |
+| Ethernaut 28 GatekeeperThree          | none         |                                                                                                    |
+| Ethernaut 29 Switch                   | none         |                                                                                                    |
+| Ethernaut 30 HigherOrder              | none         |                                                                                                    |
+| Ethernaut 31 Stake                    | none         |                                                                                                    |
+| Ethernaut 32 Impersonator             | none         |                                                                                                    |
+| Ethernaut 33 Magic Animal Carousel    | none         |                                                                                                    |
+| Ethernaut 34 Bet House                | none         |                                                                                                    |
+| Ethernaut 35 Elliptic Token           | none         |                                                                                                    |
+| Ethernaut 36 Cashback                 | none         |                                                                                                    |
+| Ethernaut 37 Impersonator Two         | none         |                                                                                                    |
+| Ethernaut 38 UniqueNFT                | none         |                                                                                                    |
+| Ethernaut 39 Forger                   | none         |                                                                                                    |
+| Ethernaut 40 NotOptimisticPortal      | none         |                                                                                                    |
+| Paradigm 2023 Hello World             | none         |                                                                                                    |
+| Damn Vulnerable DeFi 1 Unstoppable    | none         |                                                                                                    |
+| Damn Vulnerable DeFi 2 Naive Receiver | none         |                                                                                                    |
+| Damn Vulnerable DeFi 3 Truster        | none         |                                                                                                    |
+| Damn Vulnerable DeFi 4 Side Entrance  | none         |                                                                                                    |
+| Damn Vulnerable DeFi 5 The Rewarder   | none         |                                                                                                    |
+| Damn Vulnerable DeFi 6 Selfie         | none         |                                                                                                    |
+| Damn Vulnerable DeFi 7 Compromised    | none         |                                                                                                    |
+| Damn Vulnerable DeFi 8 Puppet         | none         |                                                                                                    |
+| Damn Vulnerable DeFi 9 PuppetV2       | none         |                                                                                                    |
+| Damn Vulnerable DeFi 10 FreeRider     | none         |                                                                                                    |
+| Damn Vulnerable DeFi 11 Backdoor      | none         |                                                                                                    |
+| Damn Vulnerable DeFi 12 Climber       | none         |                                                                                                    |
+| Damn Vulnerable DeFi 13 Wallet Mining | none         |                                                                                                    |
+| Damn Vulnerable DeFi 14 PuppetV3      | none         |                                                                                                    |
+| Damn Vulnerable DeFi 15 ABI Smuggling | none         |                                                                                                    |
+| Damn Vulnerable DeFi 16 Shards        | none         |                                                                                                    |
 
 ### Solana
 
