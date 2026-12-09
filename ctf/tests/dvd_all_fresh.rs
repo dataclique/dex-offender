@@ -94,5 +94,6 @@ fresh_check!(selfie_fresh, damn_vulnerable_defi::selfie::Target);
 fresh_check!(compromised_fresh, damn_vulnerable_defi::compromised::Target);
 fresh_check!(puppet_v2_fresh, damn_vulnerable_defi::puppet_v2::Target);
 fresh_check!(climber_fresh, damn_vulnerable_defi::climber::Target);
+fresh_check!(abi_smuggling_fresh, damn_vulnerable_defi::abi_smuggling::Target);
 fresh_check!(wallet_mining_fresh, damn_vulnerable_defi::wallet_mining::Target);
 fresh_check!(hello_world_fresh, paradigm_2023::hello_world::Target);
