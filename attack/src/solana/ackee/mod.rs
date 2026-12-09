@@ -5,11 +5,18 @@
 
 /// Submit this level's answer from inside `attack()`. The level and the
 /// answer's shape come from the scaffold's `Target` type: level 1 takes two
-/// strings, levels 2-5 take one. Strings may be owned or borrowed, in an
-/// array, a `Vec` or a slice. The harness in `ctf` stores and verifies the
-/// answer; nothing about what the answer should be lives here.
+/// strings, levels 2-5 take one. Write the answer as a bracketed list
+/// (`["a", value]`) and each part may be a literal or an owned `String` in
+/// any order; a single `String`, `&str`, `Vec` or slice of one string type
+/// also works. The harness in `ctf` stores and verifies the answer; nothing
+/// about what the answer should be lives here.
 #[allow(unused_macros, reason = "players call this from their level scaffold")]
 macro_rules! submit_answer {
+    ([$($part:expr),* $(,)?]) => {
+        <Target as ctf::solana::ackee::AnswerLevel>::submit_answer([
+            $(Into::<String>::into($part)),*
+        ])
+    };
     ($answer:expr $(,)?) => {
         <Target as ctf::solana::ackee::AnswerLevel>::submit_answer($answer)
     };
@@ -65,5 +72,26 @@ mod tests {
                 "Ackee level 5 answer is empty",
             ]
         );
+    }
+
+    /// A bracketed answer may mix borrowed and owned parts, the way a
+    /// scaffold holds a literal next to a value read from the chain.
+    #[test]
+    fn a_bracketed_answer_mixes_borrowed_and_owned_parts() {
+        let owned = String::new();
+        let rejected = "expected two nonempty strings";
+        {
+            use ctf::solana::ackee::level_1::Target;
+            let errors = [
+                submit_answer!(["", owned.clone()]).expect_err(rejected),
+                submit_answer!(["", owned.as_str()]).expect_err(rejected),
+                submit_answer!([owned.as_str(), ""]).expect_err(rejected),
+                submit_answer!([owned, ""]).expect_err(rejected),
+                submit_answer!(["", ""]).expect_err(rejected),
+            ];
+            assert!(
+                errors.iter().all(|error| format!("{error:#}") == rejected)
+            );
+        }
     }
 }
