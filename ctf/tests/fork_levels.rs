@@ -2,6 +2,13 @@
 //!
 //! Requires FORK_URL (and optionally FORK_BLOCK) in the environment. Without
 //! FORK_URL the tests fail; a missing fork is never reported as a pass.
+//!
+//! Curvy Puppet forks at block 20190356 and needs historical state that
+//! deep. On 2026-12-08 six free public endpoints did not serve it: 1rpc
+//! reported the historical state unavailable, flashbots reported insufficient
+//! changesets (available from 26579738), drpc and merkle rate-limited the
+//! request, blockpi required an API key, and publicnode's Anvil did not start
+//! at that block.
 
 use std::time::Duration;
 
