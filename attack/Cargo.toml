@@ -28,3 +28,4 @@ solana-rpc-client.workspace = true
 solana-sdk.workspace = true
 tempfile = "3"
 tokio.workspace = true
+solana-transaction-status-client-types = "4.3"
