@@ -1710,6 +1710,7 @@ dependencies = [
  "solana-rpc-client 4.3.2",
  "solana-rpc-client-api 4.3.2",
  "solana-sdk",
+ "solana-transaction-status-client-types 4.3.2",
  "sui-rpc",
  "sui-sdk-types",
  "sui-transaction-builder",
