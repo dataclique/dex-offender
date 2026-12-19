@@ -141,11 +141,18 @@
 
               # https://devenv.sh/processes/ — `devenv up` starts the
               # practice chains and runs the idempotent Solana and Sui
-              # level deployments once their RPCs answer. The Ethereum
-              # deploy stays behind the manual deploy-levels script above:
-              # it redeploys from scratch and overwrites state.json.
+              # level deployments once their RPCs answer. Ethereum levels
+              # are redeployed from scratch before Anvil loads state.json,
+              # so every start resets the fork and solved Ethereum levels.
               processes = {
-                anvil.exec = "anvil --state state.json --code-size-limit 50000";
+                anvil = {
+                  exec = "anvil --state state.json --code-size-limit 50000";
+                  after = [ "devenv:processes:deploy-ethereum@completed" ];
+                };
+
+                # A one-shot process that Anvil waits on: it completes and
+                # stays Completed, like deploy-levels below.
+                "deploy-ethereum".exec = "nu ${./scripts/deploy-ethereum-on-up.nu}";
 
                 # One-time genesis under .sui (pre-funds the persisted
                 # offender), then the network in the foreground. State,

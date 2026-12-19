@@ -2,9 +2,8 @@
 # persistent Surfpool RPC, then runs the idempotent Solana deployment
 # (existing chain state, solved levels, and identities are preserved);
 # then waits for the persistent Sui RPC and runs the idempotent Sui
-# deployment the same way. The Ethereum deployment deliberately does not
-# run here: it is a full redeploy that overwrites state.json, so it stays
-# behind the manual deploy-levels script.
+# deployment the same way. Ethereum is deployed separately by
+# deploy-ethereum-on-up.nu before the practice Anvil starts.
 def rpc_healthy [url: string, method: string] {
     try {
         let body = ({jsonrpc: "2.0", id: 1, method: $method, params: []} | to json)
