@@ -35,7 +35,6 @@ pub async fn attack(
     // Level 1's types (instruction args, account structs) are re-exported
     // from this level module via the CPI crate.
     let client = Client::new(Cluster::Localnet, offender.keypair.clone());
-    println!("Target program ID: {}", target.program_id);
     let program = client.program(target.program_id)?;
 
     let rpc = offender.rpc_client();

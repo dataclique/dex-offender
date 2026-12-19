@@ -93,6 +93,7 @@
                 pkgs.taplo
                 pkgs.solana-cli
                 pkgs.surfpool
+                pkgs.radare2
                 suiPkg
               ]
               ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isDarwin [ pkgs.libiconv ];

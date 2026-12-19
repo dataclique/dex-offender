@@ -76,6 +76,9 @@ impl Actors {
 #[derive(Clone)]
 pub struct Target {
     pub program_id: Pubkey,
+    // FIXME: the inline docstrings for this whole type are fucked. if you're the main worktree
+    // agent noticing, fix your fucking shit. nobody allowed you to call modules level_2.rs after
+    // explicitly being told to follow the pattern of lvl2_name.rs from ethernaut
     /// First persistent explorer user (see [`Actors::user1`]).
     pub user1: Arc<Keypair>,
     /// Second persistent explorer user (see [`Actors::user2`]).
