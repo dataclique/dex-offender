@@ -129,6 +129,9 @@ pub async fn set_up(
 pub struct FlagString {
     pub str_: String,
     pub ture_num: u64,
+    /// The object's version when read; a transaction built from this
+    /// reading must still supply the version the object was shared at.
+    pub version: u64,
 }
 
 /// Read the shared FlagString via gRPC.
@@ -164,7 +167,7 @@ pub async fn read(
         }
     };
     let (str_, ture_num) = parse_flag_string(&contents)?;
-    Ok(FlagString { str_, ture_num })
+    Ok(FlagString { str_, ture_num, version: envelope.version() })
 }
 
 /// A fresh level is unsolved (0); any successful `get_flag` increments
