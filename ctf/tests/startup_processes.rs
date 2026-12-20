@@ -136,6 +136,24 @@ fn an_unknown_chain_is_rejected_before_waiting_for_any_node() {
 }
 
 #[test]
+fn surfpool_gets_its_state_directory_before_it_starts() {
+    let sandbox = Sandbox::new("surfpool");
+    sandbox.stub("surfpool");
+
+    let output = sandbox.run(&scripts().join("surfpool-on-up.nu"), &[]);
+    assert_success(&output);
+
+    assert!(
+        sandbox.root.join(".solana").is_dir(),
+        "a fresh checkout has no .solana; Surfpool cannot create its database there"
+    );
+    assert_eq!(
+        sandbox.log(),
+        "surfpool start --offline --no-deploy --no-tui --no-studio --host 127.0.0.1 --port 8899 --ws-port 8900 --db .solana/surfpool --surfnet-id dex-offender\n"
+    );
+}
+
+#[test]
 fn every_chain_has_its_own_single_shot_deployment() {
     let flake = flake();
     assert!(
@@ -145,6 +163,11 @@ fn every_chain_has_its_own_single_shot_deployment() {
     assert!(
         !flake.contains("--state"),
         "the practice Anvil must not load a saved state"
+    );
+    assert!(
+        flake
+            .contains("surfpool.exec = \"nu ${./scripts/surfpool-on-up.nu}\";"),
+        "Surfpool must run the startup script"
     );
     for (process, chain) in [
         ("deploy-ethereum", "ethereum"),

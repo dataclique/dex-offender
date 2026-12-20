@@ -1,4 +1,6 @@
-# Build every Sui CTF level package in the pinned submodules.
+# Build every Sui CTF level package in the pinned submodules and refresh
+# the bytecode the harness compiles in. mysten-ctf's modules are read from
+# ctf/fixtures/mysten_ctf, lets-ctf's from ctf/fixtures/lets_ctf.
 #
 # lets-ctf's Move.toml pins the Sui framework through a gitee.com
 # mirror that is unreachable from this network; the same repo+rev
@@ -26,5 +28,7 @@ def main [] {
       }
       print '  ok'
     }
+    cp lib/lets-ctf/src/01_check_in/check_in/build/check_in/bytecode_modules/check_in.mv ctf/fixtures/lets_ctf/check_in/check_in.mv
+    print 'refreshed ctf/fixtures/lets_ctf/check_in/check_in.mv'
   }
 }

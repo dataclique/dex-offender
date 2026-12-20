@@ -146,12 +146,7 @@
                 # solved levels and the identity survive `devenv up`.
                 sui-localnet.exec = "nu ${./scripts/sui-persistent.nu}";
 
-                surfpool.exec = pkgs.lib.concatStringsSep " " [
-                  "sh -c"
-                  "'surfpool start --offline --no-deploy --no-tui --no-studio"
-                  "--host 127.0.0.1 --port 8899 --ws-port 8900"
-                  "--db .solana/surfpool --surfnet-id dex-offender 2>&1'"
-                ];
+                surfpool.exec = "nu ${./scripts/surfpool-on-up.nu}";
 
                 # One-shot processes: they complete and stay Completed —
                 # do NOT set availability.exit_on_end here, that shuts the
