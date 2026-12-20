@@ -28,8 +28,9 @@ pub enum Check {
 pub enum Pending {
     /// No answer is on file for a level that needs one.
     NoSubmission,
-    /// An answer is on file and the level's verifier rejects it.
-    Rejected,
+    /// An answer is on file and the level's verifier rejects it; the
+    /// string says how, without revealing the answer.
+    Rejected(String),
     /// The answer is accepted; the chain state is not there yet.
     Objective,
 }
@@ -69,6 +70,23 @@ impl<T: Into<String> + Clone> AnswerParts for &[T] {
     fn answer_parts(self) -> Vec<String> {
         self.iter().cloned().map(Into::into).collect()
     }
+}
+
+/// Why a saved answer was rejected, in terms a player can act on without
+/// being told the answer: what the submission looks like, and which check
+/// turned it down.
+pub fn rejection(answer: &str, verifier: &str) -> String {
+    let mut shape = format!("{} bytes", answer.len());
+    if answer.trim() != answer {
+        shape.push_str(", with surrounding whitespace");
+    }
+    if answer.trim().chars().any(char::is_whitespace) {
+        shape.push_str(", with whitespace inside");
+    }
+    if !answer.is_ascii() {
+        shape.push_str(", with non-ASCII characters");
+    }
+    format!("the saved answer ({shape}) was rejected: {verifier}")
 }
 
 /// How a level's answer is stored on disk.
@@ -339,7 +357,7 @@ mod tests {
     #[test]
     fn pending_states_are_distinct() {
         let none = Check::Pending(Pending::NoSubmission);
-        let rejected = Check::Pending(Pending::Rejected);
+        let rejected = Check::Pending(Pending::Rejected(String::new()));
         let objective = Check::Pending(Pending::Objective);
         assert_ne!(none, rejected);
         assert_ne!(rejected, objective);

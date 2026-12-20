@@ -330,6 +330,17 @@ impl Target {
         let Some(secret) = secret else {
             return Ok(false);
         };
+        Ok(self.submit_secret(rpc, hacker, secret).await.is_ok())
+    }
+
+    /// The `reveal_secret` transaction for `secret`, with the chain's own
+    /// error when it fails.
+    pub async fn submit_secret(
+        &self,
+        rpc: &RpcClient,
+        hacker: &Keypair,
+        secret: &str,
+    ) -> eyre::Result<()> {
         let mut data = discriminator("reveal_secret").to_vec();
         data.extend_from_slice(&(secret.len() as u32).to_le_bytes());
         data.extend_from_slice(secret.as_bytes());
@@ -345,8 +356,6 @@ impl Target {
                 AccountMeta::new(self.mint, false),
             ],
         );
-        Ok(rpc::send_instructions(rpc, hacker, &[instruction], &[])
-            .await
-            .is_ok())
+        rpc::send_instructions(rpc, hacker, &[instruction], &[]).await
     }
 }

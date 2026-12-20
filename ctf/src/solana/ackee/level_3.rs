@@ -182,6 +182,17 @@ impl Target {
         let Some(secret) = secret else {
             return Ok(false);
         };
+        Ok(self.submit_secret(rpc, member, secret).await.is_ok())
+    }
+
+    /// The `show_faction_secret` transaction for `secret`; a failure is
+    /// returned as the chain's error instead of being reduced to `false`.
+    pub async fn submit_secret(
+        &self,
+        rpc: &RpcClient,
+        member: &Keypair,
+        secret: &str,
+    ) -> eyre::Result<()> {
         let mut data = discriminator("show_faction_secret").to_vec();
         data.extend_from_slice(&(secret.len() as u32).to_le_bytes());
         data.extend_from_slice(secret.as_bytes());
@@ -198,8 +209,37 @@ impl Target {
                 AccountMeta::new(self.mint, false),
             ],
         );
-        Ok(rpc::send_instructions(rpc, member, &[instruction], &[])
+        rpc::send_instructions(rpc, member, &[instruction], &[]).await
+    }
+}
+
+#[cfg(test)]
+mod answer_tests {
+    use super::Target;
+    use solana_rpc_client::nonblocking::rpc_client::RpcClient;
+    use solana_sdk::{pubkey::Pubkey, signature::Keypair};
+    use std::sync::Arc;
+
+    fn target() -> Target {
+        Target {
+            program_id: super::PROGRAM_ID.parse().expect("program id parses"),
+            faction_authority: Arc::new(Keypair::new()),
+            faction: Pubkey::new_unique(),
+            mint: Pubkey::new_unique(),
+        }
+    }
+
+    #[tokio::test]
+    async fn a_rejected_secret_carries_the_chain_error() {
+        let rpc = RpcClient::new_mock("fails".to_owned());
+        let error = target()
+            .submit_secret(&rpc, &Keypair::new(), "wrong")
             .await
-            .is_ok())
+            .expect_err("the chain rejects a wrong secret");
+        let text = format!("{error:#}");
+        assert!(
+            !text.trim().is_empty(),
+            "the rejection must say what the chain returned: {text:?}"
+        );
     }
 }
