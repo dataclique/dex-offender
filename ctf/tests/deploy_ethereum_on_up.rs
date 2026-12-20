@@ -126,7 +126,66 @@ fn anvil_waits_for_the_ethereum_deployment() {
         "the practice Anvil must start only after the Ethereum deployment completes"
     );
     assert!(
-        flake.contains("\"deploy-ethereum\".exec = \"nu ${./scripts/deploy-ethereum-on-up.nu}\";"),
+        flake.contains("exec = \"nu ${./scripts/deploy-ethereum-on-up.nu}\";"),
         "the deployment process must run the startup script"
+    );
+    for process in ["deploy-ethereum", "deploy-solana", "deploy-sui"] {
+        let definition =
+            flake.split(&format!("\"{process}\" = {{")).nth(1).unwrap_or_else(
+                || panic!("flake.nix must define the {process} process"),
+            );
+        let body =
+            definition.split("};").next().expect("the process body ends");
+        assert!(
+            body.contains("restart.on = \"never\";"),
+            "{process} must run once so its first error stays visible"
+        );
+    }
+}
+
+/// Run a startup script with a stub `cargo` that records nothing and exits
+/// with `code`; returns the script's exit status and stderr.
+fn run_with_failing_deploy(code: i32) -> (std::process::ExitStatus, String) {
+    let sandbox = Sandbox::new(&format!("failing-{code}"));
+    std::fs::write(
+        sandbox.root.join("bin/cargo"),
+        format!("#!/bin/sh\nexit {code}\n"),
+    )
+    .expect("replace the stub with a failing deploy");
+    let inherited = std::env::var_os("PATH").unwrap_or_default();
+    let inherited = std::env::split_paths(&inherited);
+    let path = std::iter::once(sandbox.root.join("bin")).chain(inherited);
+    let path = std::env::join_paths(path).expect("build the sandbox PATH");
+    let output = Command::new("nu")
+        .arg(script_path())
+        .current_dir(&sandbox.root)
+        .env("PATH", path)
+        .env_remove("FORK_URL")
+        .output()
+        .expect("run the startup script with nu");
+    (output.status, String::from_utf8_lossy(&output.stderr).into_owned())
+}
+
+#[test]
+fn a_failed_ethereum_deployment_exits_with_cargos_code() {
+    let (status, stderr) = run_with_failing_deploy(3);
+
+    assert_eq!(status.code(), Some(3), "the deployment's exit code is kept");
+    assert!(stderr.is_empty(), "nothing is appended after cargo's own error");
+}
+
+#[test]
+fn an_unknown_chain_is_rejected_before_waiting_for_any_node() {
+    let output = Command::new("nu")
+        .arg(repo_root().join("scripts/deploy-on-up.nu"))
+        .arg("ethereum")
+        .output()
+        .expect("run the per-chain startup script with nu");
+
+    assert!(!output.status.success(), "an unknown chain must fail");
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        stderr.contains("unknown chain 'ethereum'"),
+        "the error must name the rejected chain: {stderr}"
     );
 }

@@ -1,8 +1,7 @@
-# Started by `devenv up` next to the local chains: waits for the
-# persistent Surfpool RPC, then runs the idempotent Solana deployment
-# (existing chain state, solved levels, and identities are preserved);
-# then waits for the persistent Sui RPC and runs the idempotent Sui
-# deployment the same way. Ethereum is deployed separately by
+# Started by `devenv up` once per chain (`solana` or `sui`), next to that
+# chain's local node: waits for the node's RPC, then runs that chain's
+# idempotent deployment (existing chain state, solved levels, and identities
+# are preserved). Ethereum is deployed separately by
 # deploy-ethereum-on-up.nu before the practice Anvil starts.
 def rpc_healthy [url: string, method: string] {
     try {
@@ -14,9 +13,9 @@ def rpc_healthy [url: string, method: string] {
     }
 }
 
-def wait_for [url: string, method: string, label: string] {
+def wait_for [url: string, method: string, label: string, attempts: int] {
     mut ready = false
-    for _ in 1..120 {
+    for _ in 1..$attempts {
         if (rpc_healthy $url $method) {
             $ready = true
             break
@@ -24,12 +23,41 @@ def wait_for [url: string, method: string, label: string] {
         sleep 500ms
     }
     if not $ready {
-        print $"($label) never became healthy at ($url) within a minute; not deploying levels"
-        exit 1
+        error make {
+            msg: $"($label) never became healthy at ($url) within ($attempts / 2) seconds; not deploying its levels"
+        }
     }
 }
 
-wait_for http://127.0.0.1:8899 getHealth Surfpool
-cargo run --locked -p ctf --bin deploy_levels -- solana
-wait_for http://127.0.0.1:9000 sui_getChainIdentifier "Sui localnet"
-cargo run --locked -p ctf --features sui --bin deploy_levels -- sui
+# Each chain names its RPC check, how long it may take to come up, and its
+# deployment command. Sui gets longer because its localnet runs a cargo
+# genesis step before it serves.
+let chains = {
+    solana: {
+        url: "http://127.0.0.1:8899"
+        method: getHealth
+        label: Surfpool
+        attempts: 120
+        command: "cargo run --locked -p ctf --bin deploy_levels -- solana"
+    }
+    sui: {
+        url: "http://127.0.0.1:9000"
+        method: sui_getChainIdentifier
+        label: "Sui localnet"
+        attempts: 1800
+        command: "cargo run --locked -p ctf --features sui --bin deploy_levels -- sui"
+    }
+}
+
+def main [chain: string = ""] {
+    let selected = ($chains | get -o $chain)
+    if $selected == null {
+        error make {
+            msg: $"unknown chain '($chain)'; expected one of: ($chains | columns | str join ', ')"
+        }
+    }
+    wait_for $selected.url $selected.method $selected.label $selected.attempts
+    # A failing deployment stops the script with cargo's exit code; its
+    # error is already on stderr.
+    ^sh -c $selected.command
+}

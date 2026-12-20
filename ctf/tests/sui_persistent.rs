@@ -56,6 +56,30 @@ fn persistent_genesis_is_created_once_and_never_rewritten() -> eyre::Result<()>
     result
 }
 
+#[test]
+fn genesis_creates_a_missing_state_directory() -> eyre::Result<()> {
+    let scratch = std::env::temp_dir()
+        .join(format!("dex-offender-sui-genesis-fresh-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&scratch);
+    // Nothing below the scratch root exists yet, as in a fresh checkout.
+    let network_dir = scratch.join("missing").join(".sui").join("sui-localnet");
+    let offender_path = scratch.join("offender.json");
+    let result = (|| -> eyre::Result<()> {
+        let offender = SuiOffender::load_or_create(&offender_path)?;
+        assert!(
+            deploy::ensure_genesis_at(&network_dir, &offender)?,
+            "a network directory that does not exist yet must get a fresh genesis"
+        );
+        assert!(
+            network_dir.join("network.yaml").exists(),
+            "the genesis config must land inside the created directory"
+        );
+        Ok(())
+    })();
+    let _ = std::fs::remove_dir_all(&scratch);
+    result
+}
+
 #[tokio::test]
 async fn deploying_twice_keeps_every_served_level() -> eyre::Result<()> {
     let (localnet, roles) =

@@ -66,6 +66,7 @@ pub fn ensure_genesis_at(
         "genesis template {} already exists; remove it first",
         template.display()
     );
+    std::fs::create_dir_all(network_dir)?;
     let template_str = template
         .to_str()
         .ok_or_else(|| eyre::eyre!("template path is not valid utf-8"))?
@@ -139,7 +140,10 @@ fn write_genesis_template(
         .output()?;
     if !write.status.success() {
         return Err(eyre::eyre!(
-            "sui genesis --write-config failed: {}",
+            "sui genesis --write-config {} failed with {}: {}{}",
+            path,
+            write.status,
+            String::from_utf8_lossy(&write.stdout),
             String::from_utf8_lossy(&write.stderr)
         ));
     }

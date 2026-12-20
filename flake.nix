@@ -140,19 +140,25 @@
               '';
 
               # https://devenv.sh/processes/ — `devenv up` starts the
-              # practice chains and runs the idempotent Solana and Sui
-              # level deployments once their RPCs answer. Ethereum levels
-              # are redeployed from scratch before Anvil loads state.json,
-              # so every start resets the fork and solved Ethereum levels.
+              # practice chains and runs one idempotent level deployment
+              # per chain once that chain's RPC answers. Ethereum is the
+              # exception: it is redeployed from scratch before Anvil loads
+              # state.json, so every start resets the fork and solved
+              # Ethereum levels. Each deployment runs once: a failure stays
+              # visible in its own log instead of being replayed.
               processes = {
                 anvil = {
                   exec = "anvil --state state.json --code-size-limit 50000";
                   after = [ "devenv:processes:deploy-ethereum@completed" ];
                 };
 
-                # A one-shot process that Anvil waits on: it completes and
-                # stays Completed, like deploy-levels below.
-                "deploy-ethereum".exec = "nu ${./scripts/deploy-ethereum-on-up.nu}";
+                # One-shot processes: they complete and stay Completed —
+                # do NOT set availability.exit_on_end here, that shuts the
+                # whole project down when the process ends.
+                "deploy-ethereum" = {
+                  exec = "nu ${./scripts/deploy-ethereum-on-up.nu}";
+                  restart.on = "never";
+                };
 
                 # One-time genesis under .sui (pre-funds the persisted
                 # offender), then the network in the foreground. State,
@@ -165,10 +171,15 @@
                   "--db .solana/surfpool --surfnet-id dex-offender"
                 ];
 
-                # A one-shot process: it completes and stays Completed —
-                # do NOT set availability.exit_on_end here, that shuts the
-                # whole project down when this process ends.
-                deploy-levels.exec = "nu ${./scripts/deploy-on-up.nu}";
+                "deploy-solana" = {
+                  exec = "nu ${./scripts/deploy-on-up.nu} solana";
+                  restart.on = "never";
+                };
+
+                "deploy-sui" = {
+                  exec = "nu ${./scripts/deploy-on-up.nu} sui";
+                  restart.on = "never";
+                };
               };
               # https://devenv.sh/pre-commit-hooks/
               git-hooks.hooks = {
