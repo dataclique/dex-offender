@@ -26,10 +26,10 @@ pub struct Target {
     pub flag_string: Address,
 }
 
-/// Parse `ture_num` out of the shared FlagString's BCS layout:
+/// Parse `FlagString { str, ture_num }` out of its BCS layout:
 /// `UID (32-byte address) ‖ String (uleb128 len + bytes) ‖ u64`.
 /// Malformed or truncated input is a typed error, never a panic.
-pub fn parse_flag_string_ture_num(bcs: &[u8]) -> eyre::Result<u64> {
+pub fn parse_flag_string(bcs: &[u8]) -> eyre::Result<(String, u64)> {
     let bad = |what: &str| {
         eyre::eyre!("malformed FlagString bcs: {what} (len {})", bcs.len())
     };
@@ -54,13 +54,22 @@ pub fn parse_flag_string_ture_num(bcs: &[u8]) -> eyre::Result<u64> {
             return Err(bad("length varint too long"));
         }
     }
-    let rest =
-        rest.get(consumed..).ok_or_else(|| bad("truncated after length"))?;
-    let rest =
-        rest.get(len..).ok_or_else(|| bad("truncated in string body"))?;
+    let body = rest
+        .get(consumed..consumed + len)
+        .ok_or_else(|| bad("truncated in string body"))?;
+    let str_ = String::from_utf8(body.to_vec())
+        .map_err(|_| bad("string is not utf-8"))?;
+    let rest = rest
+        .get(consumed + len..)
+        .ok_or_else(|| bad("truncated after string"))?;
     let num =
         rest.first_chunk::<8>().ok_or_else(|| bad("missing ture_num u64"))?;
-    Ok(u64::from_le_bytes(*num))
+    Ok((str_, u64::from_le_bytes(*num)))
+}
+
+/// `ture_num` alone; see [`parse_flag_string`].
+pub fn parse_flag_string_ture_num(bcs: &[u8]) -> eyre::Result<u64> {
+    Ok(parse_flag_string(bcs)?.1)
 }
 
 pub async fn set_up(
@@ -115,12 +124,18 @@ pub async fn set_up(
     Ok(Target { package, flag_string })
 }
 
-/// Read the shared FlagString's `ture_num` via gRPC. A fresh level is
-/// unsolved (0); any successful `get_flag` increments it.
-pub async fn check(
+/// The current state of the shared FlagString.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FlagString {
+    pub str_: String,
+    pub ture_num: u64,
+}
+
+/// Read the shared FlagString via gRPC.
+pub async fn read(
     target: &Target,
     localnet: &SuiLocalnet,
-) -> eyre::Result<bool> {
+) -> eyre::Result<FlagString> {
     let mut client = localnet.client();
     let mut ledger = client.ledger_client();
     let mut request =
@@ -148,7 +163,17 @@ pub async fn check(
             return Err(eyre::eyre!("FlagString object is a package"));
         }
     };
-    Ok(parse_flag_string_ture_num(&contents)? > 0)
+    let (str_, ture_num) = parse_flag_string(&contents)?;
+    Ok(FlagString { str_, ture_num })
+}
+
+/// A fresh level is unsolved (0); any successful `get_flag` increments
+/// `ture_num`.
+pub async fn check(
+    target: &Target,
+    localnet: &SuiLocalnet,
+) -> eyre::Result<bool> {
+    Ok(read(target, localnet).await?.ture_num > 0)
 }
 
 // The chain-agnostic Level/Exploit re-exports live in crate::sui; Sui

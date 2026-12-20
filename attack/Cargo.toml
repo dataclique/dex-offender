@@ -9,12 +9,25 @@ edition = "2024"
 
 [features]
 default = []
-sui = ["ctf/sui"]
+# Building Sui attacks: the SDK the Sui levels are written against.
+sui = [
+  "ctf/sui",
+  "dep:bcs",
+  "dep:sha3",
+  "dep:sui-rpc",
+  "dep:sui-sdk-types",
+  "dep:sui-transaction-builder",
+]
 
 [dependencies]
 ctf.path = "../ctf"
 
 alloy.workspace = true
+bcs = { workspace = true, optional = true }
+sha3 = { workspace = true, optional = true }
+sui-rpc = { workspace = true, optional = true }
+sui-sdk-types = { workspace = true, optional = true }
+sui-transaction-builder = { workspace = true, optional = true }
 # The blocking client embeds a tokio runtime that cannot be dropped
 # inside the async runner, so attacks use anchor-client's async client.
 anchor-client = { version = "1.2.2", features = ["async"] }

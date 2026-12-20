@@ -57,6 +57,7 @@ sui-sdk-types = { git = "https://github.com/MystenLabs/sui-rust-sdk", rev = "131
   "unstable",
 ] }
 bcs = "0.1"
+sha3 = "0.10"
 sui-crypto = { git = "https://github.com/MystenLabs/sui-rust-sdk", rev = "1313d5112464ecc25d7407f42442adea08589fc5", features = [
   "ed25519",
 ] }

@@ -681,9 +681,6 @@ impl SuiLocalnet {
         dependencies: Vec<Address>,
     ) -> eyre::Result<PublishOutcome> {
         use sui_rpc::proto::sui::rpc::v2::changed_object::IdOperation;
-        use sui_rpc::proto::sui::rpc::v2::{
-            ExecuteTransactionRequest, Transaction as ProtoTransaction,
-        };
         use sui_transaction_builder::TransactionBuilder;
 
         let mut client = self.client();
@@ -699,46 +696,8 @@ impl SuiLocalnet {
             .build(&mut client)
             .await
             .map_err(|e| eyre::eyre!("build publish transaction: {e}"))?;
+        let effects = self.execute(role, transaction).await?;
 
-        // sign with the in-harness ed25519 key: construct the CLI-style
-        // `flag ‖ key` base64 encoding (flag 0x00 = ed25519) in memory
-        let mut flagged = Vec::with_capacity(33);
-        flagged.push(0x00);
-        flagged.extend_from_slice(&role.seed);
-        use base64::Engine as _;
-        let encoded =
-            base64::engine::general_purpose::STANDARD.encode(&flagged);
-        let keypair = sui_crypto::simple::SimpleKeypair::from_base64(&encoded)
-            .map_err(|e| eyre::eyre!("construct signer from role key: {e}"))?;
-        use sui_crypto::SuiSigner as _;
-        let signature = keypair
-            .sign_transaction(&transaction)
-            .map_err(|e| eyre::eyre!("sign publish transaction: {e}"))?;
-
-        let mut execution = client.execution_client();
-        // request the effect fields we read: whole-message masks for
-        // status and changed_objects (the default mask omits them)
-        use sui_rpc::field::{FieldMask, FieldMaskUtil};
-        let mask = FieldMask::from_paths([
-            "effects.status".to_string(),
-            "effects.changed_objects".to_string(),
-        ]);
-        let mut request = ExecuteTransactionRequest::const_default()
-            .with_transaction(ProtoTransaction::from(transaction))
-            .with_signatures(vec![
-                sui_rpc::proto::sui::rpc::v2::UserSignature::from(signature),
-            ]);
-        request.read_mask = Some(mask);
-        let response =
-            execution.execute_transaction(request).await?.into_inner();
-
-        // the created immutable object is the package
-        let executed = response.transaction.ok_or_else(|| {
-            eyre::eyre!("execution response missing transaction")
-        })?;
-        let effects = executed
-            .effects
-            .ok_or_else(|| eyre::eyre!("execution response missing effects"))?;
         let status = effects
             .status
             .ok_or_else(|| eyre::eyre!("effects missing status"))?;
@@ -779,6 +738,67 @@ impl SuiLocalnet {
         };
         self.wait_for_package(&package).await?;
         Ok(PublishOutcome { package, created })
+    }
+
+    /// Sign a built `transaction` with `role`'s in-harness key and execute
+    /// it. Returns the transaction effects, with their status and changed
+    /// objects filled in; a failed transaction is returned as an error that
+    /// carries the execution error rather than as failed effects.
+    pub async fn execute(
+        &self,
+        role: &SuiActor,
+        transaction: sui_sdk_types::Transaction,
+    ) -> eyre::Result<sui_rpc::proto::sui::rpc::v2::TransactionEffects> {
+        use sui_rpc::proto::sui::rpc::v2::{
+            ExecuteTransactionRequest, Transaction as ProtoTransaction,
+        };
+
+        // sign with the in-harness ed25519 key: construct the CLI-style
+        // `flag ‖ key` base64 encoding (flag 0x00 = ed25519) in memory
+        let mut flagged = Vec::with_capacity(33);
+        flagged.push(0x00);
+        flagged.extend_from_slice(&role.seed);
+        use base64::Engine as _;
+        let encoded =
+            base64::engine::general_purpose::STANDARD.encode(&flagged);
+        let keypair = sui_crypto::simple::SimpleKeypair::from_base64(&encoded)
+            .map_err(|e| eyre::eyre!("construct signer from role key: {e}"))?;
+        use sui_crypto::SuiSigner as _;
+        let signature = keypair
+            .sign_transaction(&transaction)
+            .map_err(|e| eyre::eyre!("sign transaction: {e}"))?;
+
+        let mut client = self.client();
+        let mut execution = client.execution_client();
+        // request the effect fields callers read: whole-message masks for
+        // status and changed_objects (the default mask omits them)
+        use sui_rpc::field::{FieldMask, FieldMaskUtil};
+        let mask = FieldMask::from_paths([
+            "effects.status".to_string(),
+            "effects.changed_objects".to_string(),
+        ]);
+        let mut request = ExecuteTransactionRequest::const_default()
+            .with_transaction(ProtoTransaction::from(transaction))
+            .with_signatures(vec![
+                sui_rpc::proto::sui::rpc::v2::UserSignature::from(signature),
+            ]);
+        request.read_mask = Some(mask);
+        let response =
+            execution.execute_transaction(request).await?.into_inner();
+        let executed = response.transaction.ok_or_else(|| {
+            eyre::eyre!("execution response missing transaction")
+        })?;
+        let effects = executed
+            .effects
+            .ok_or_else(|| eyre::eyre!("execution response missing effects"))?;
+        let status = effects
+            .status
+            .clone()
+            .ok_or_else(|| eyre::eyre!("effects missing status"))?;
+        if let Some(err) = status.error {
+            return Err(eyre::eyre!("transaction failed: {}", err));
+        }
+        Ok(effects)
     }
 
     /// The shared gRPC client (cloneable).
