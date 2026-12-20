@@ -498,19 +498,42 @@ impl SuiLocalnet {
             ));
         }
 
+        // The node's output goes to a file so a failed start can say why.
+        let node_log = dir.join("node.log");
         let mut child = sui_command()
             .args(["start", "--network.config", scratch.as_str()])
             .stdout(Stdio::null())
-            .stderr(Stdio::null())
+            .stderr(Stdio::from(std::fs::File::create(&node_log)?))
             .spawn()?;
+        let why = || {
+            std::fs::read_to_string(&node_log)
+                .map(|log| {
+                    let lines: Vec<&str> = log.lines().collect();
+                    let start = lines.len().saturating_sub(15);
+                    lines[start..].join("\n")
+                })
+                .unwrap_or_default()
+        };
 
         // readiness: the gRPC client can read a checkpoint
         let deadline = Instant::now() + Duration::from_secs(180);
         let client = loop {
+            if let Some(status) = child.try_wait()? {
+                let reason = format!(
+                    "localnet exited during startup with {status} at {LOCALNET_RPC_URL}:\n{}",
+                    why()
+                );
+                // confirmed termination; the scratch is ours to remove
+                cleanup_all();
+                return Err(eyre::eyre!("{reason}"));
+            }
             if Instant::now() > deadline {
-                let reason = "localnet rpc never became ready";
+                let reason = format!(
+                    "localnet rpc at {LOCALNET_RPC_URL} never became ready:\n{}",
+                    why()
+                );
                 // confirmed termination FIRST; scratch survives a failed stop
-                let stop = stop_child(&mut child, reason);
+                let stop = stop_child(&mut child, &reason);
                 if stop.is_ok() {
                     cleanup_all();
                 }
