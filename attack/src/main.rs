@@ -88,8 +88,23 @@ async fn verify_board_matches_chain(roles: &Roles) -> eyre::Result<()> {
          which starts a fresh Anvil and deploys the levels onto it\n\
          (or redeploy by hand with: cargo run -p ctf --bin deploy_levels -- ethereum)"
     );
+
+    // Every pass replays the solved levels, and some of them spend ETH.
+    // The well-known dev accounts are refilled so a level that was
+    // affordable stays affordable.
+    let topped_up =
+        roles.top_up_dev_balances(ctf::to_ether(DEV_BALANCE_FLOOR_ETH)).await?;
+    if !topped_up.is_empty() {
+        println!(
+            "Refilled {} well-known account(s) up to {DEV_BALANCE_FLOOR_ETH} ETH",
+            topped_up.len()
+        );
+    }
     Ok(())
 }
+
+/// Balance each well-known Anvil account is held at while practicing.
+const DEV_BALANCE_FLOOR_ETH: u64 = 1_000;
 
 /// Upstream "completion" notes shown right after a level is newly solved
 /// (owner-approved: not a spoiler once the level is completed). Only

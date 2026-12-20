@@ -116,10 +116,12 @@ impl Level for Target {
         let legacy = instance.delegatedFrom().call().await?;
         let vault_addr = instance.cryptoVault().call().await?;
         let vault = CryptoVault::new(vault_addr, provider.clone());
+        // Simulated: a real sweep would move the legacy token out of an
+        // unsolved vault and leave the level in a state it never started in.
         let sweep = vault
             .sweepToken(legacy)
             .from(roles.offender.address())
-            .send()
+            .call()
             .await;
         let reverted = sweep.is_err();
         let balance = instance.balanceOf(vault_addr).call().await?;

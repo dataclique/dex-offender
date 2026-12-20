@@ -54,7 +54,9 @@ impl Level for Target {
         let deployer = &roles.deployer;
         let _contract = King::new(self.address, deployer.provider().clone());
 
-        let result = deployer.transfer(self.address, to_ether(10)).await;
+        // A simulated bid: a real one would raise the prize and reseat the
+        // king whenever the throne can still accept it.
+        let result = deployer.probe_transfer(self.address, to_ether(10)).await;
 
         Ok(result.is_err())
     }

@@ -37,6 +37,22 @@ impl Actor {
         &self.provider
     }
 
+    /// Whether `to` would accept a plain ETH transfer of `value` wei from
+    /// this role, as a simulated call that changes nothing on the chain.
+    /// Errors when the transfer would revert.
+    pub async fn probe_transfer(
+        &self,
+        to: Address,
+        value: U256,
+    ) -> eyre::Result<()> {
+        let tx = TransactionRequest::default()
+            .with_from(self.address)
+            .with_to(to)
+            .with_value(value);
+        self.provider.call(tx).await?;
+        Ok(())
+    }
+
     /// Send a plain ETH transfer to `to` for `value` wei, signed by this
     /// role's registered signer. Errors if the receipt reports failure.
     pub async fn transfer(&self, to: Address, value: U256) -> eyre::Result<()> {
@@ -108,6 +124,30 @@ impl Roles {
 
     pub fn provider(&self) -> &Arc<ProviderT> {
         &self.provider
+    }
+
+    /// Bring the three well-known Anvil accounts back to at least `min`
+    /// wei each and return the accounts that were topped up. Playing a level
+    /// spends ETH, so accounts would otherwise run dry after enough passes
+    /// and fail with "insufficient funds" on levels they used to afford.
+    pub async fn top_up_dev_balances(
+        &self,
+        min: U256,
+    ) -> eyre::Result<Vec<Address>> {
+        let mut topped_up = Vec::new();
+        for actor in [&self.deployer, &self.some_user, &self.offender] {
+            if self.provider.get_balance(actor.address()).await? >= min {
+                continue;
+            }
+            self.provider
+                .raw_request::<_, ()>(
+                    "anvil_setBalance".into(),
+                    (actor.address(), min),
+                )
+                .await?;
+            topped_up.push(actor.address());
+        }
+        Ok(topped_up)
     }
 
     /// Give the three well-known Anvil accounts no code and return the ones
