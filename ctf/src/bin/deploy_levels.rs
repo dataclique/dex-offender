@@ -129,6 +129,15 @@ async fn deploy_ethereum() -> eyre::Result<()> {
     println!("Setting up Ethereum CTFs on {url}...");
     let roles = Roles::new(&url)
         .wrap_err_with(|| format!("could not connect to the Anvil at {url}"))?;
+    let cleared = Roles::clear_dev_account_code(&roles)
+        .await
+        .wrap_err_with(|| format!("could not reach the Anvil at {url}"))?;
+    if !cleared.is_empty() {
+        println!(
+            "Cleared code the fork gives to {} well-known Anvil account(s)",
+            cleared.len()
+        );
+    }
     let ethereum = timeout(
         Duration::from_secs(300),
         ctf::ethereum::set_up_ethereum(&roles),

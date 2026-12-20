@@ -11,6 +11,10 @@
 //! at that block. On 2026-12-09 `https://eth-mainnet.public.blastapi.io`
 //! served that block and the test passed. Free endpoints rate-limit several
 //! concurrent Anvils, so run this suite with `-- --test-threads=1`.
+//!
+//! FreeRider needs no fork, but the practice Anvil runs on one: on mainnet
+//! the well-known Anvil accounts hold code, and its marketplace mints NFTs
+//! to the deployer with a receiver check, so the accounts must be plain.
 
 use std::time::Duration;
 
@@ -228,4 +232,41 @@ async fn deploys_dodont_and_grains_of_sand_unsolved_on_fork() {
         alloy::primitives::Address::ZERO,
         "hopping into place setup must point at the real bridge"
     );
+}
+
+#[tokio::test]
+async fn deploys_free_rider_on_fork_once_dev_accounts_are_plain() {
+    let fork_url = std::env::var("FORK_URL").expect(
+        "FORK_URL must name a mainnet RPC to fork; this test cannot run without one",
+    );
+    let mut anvil = std::process::Command::new("anvil");
+    anvil
+        .args(["--port", "8917", "--fork-url", &fork_url])
+        .arg("--hardfork")
+        .arg("cancun")
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    let mut anvil = anvil.spawn().expect("spawn anvil");
+    wait_for_port(8917);
+
+    let roles = Roles::new("http://127.0.0.1:8917").expect("roles");
+    let result = async {
+        let cleared = Roles::clear_dev_account_code(&roles).await?;
+        assert_eq!(
+            cleared.len(),
+            3,
+            "mainnet gives all three well-known Anvil accounts code"
+        );
+        let again = Roles::clear_dev_account_code(&roles).await?;
+        assert!(again.is_empty(), "clearing twice must change nothing");
+        ctf::ethereum::damn_vulnerable_defi::free_rider::Target::set_up(&roles)
+            .await
+    }
+    .await;
+
+    anvil.kill().expect("kill anvil");
+    anvil.wait().expect("wait anvil");
+
+    let target = result.expect("free rider fork deployment");
+    assert_ne!(target.address, alloy::primitives::Address::ZERO);
 }

@@ -109,4 +109,25 @@ impl Roles {
     pub fn provider(&self) -> &Arc<ProviderT> {
         &self.provider
     }
+
+    /// Give the three well-known Anvil accounts no code and return the ones
+    /// that had some. On a mainnet fork those addresses hold code on the
+    /// real chain, and a contract check (ERC-721's receiver hook, for one)
+    /// then treats these key-owned accounts as contracts.
+    pub async fn clear_dev_account_code(&self) -> eyre::Result<Vec<Address>> {
+        let mut cleared = Vec::new();
+        for actor in [&self.deployer, &self.some_user, &self.offender] {
+            if self.provider.get_code_at(actor.address()).await?.is_empty() {
+                continue;
+            }
+            self.provider
+                .raw_request::<_, ()>(
+                    "anvil_setCode".into(),
+                    (actor.address(), String::from("0x")),
+                )
+                .await?;
+            cleared.push(actor.address());
+        }
+        Ok(cleared)
+    }
 }
