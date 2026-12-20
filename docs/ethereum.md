@@ -6,18 +6,22 @@ or compare the [Solana practice loop](solana.md#playing).
 
 ## Localnet and deployment
 
-Run `cargo run -p ctf --bin deploy_levels -- ethereum` to create the saved
-deployment.
+`devenv up` starts your practice Anvil on a fresh mainnet fork and deploys the
+Ethereum levels onto it once it answers. Restarting `devenv up` gives a new
+chain, so solved Ethereum levels reset; Solana and Sui keep theirs.
 
-The deployment command creates `ctfs.json` and `state.json`, then stops its
-temporary Anvil. `devenv up` (or `devenv up anvil`) keeps your practice chain
-running from that saved deployment; without it, start the chain yourself in a
-separate terminal with `anvil --state state.json --code-size-limit 50000`.
+The fork defaults to a public endpoint; set `FORK_URL` and `FORK_BLOCK` in the
+environment to use another.
 
-The Ethernaut progression test connects to `http://127.0.0.1:8545`; it does not
-start Anvil or redeploy levels. `--state` loads the saved deployment and writes
-the updated state when Anvil exits, preserving completed levels between
-sessions.
+To redeploy by hand against a running node:
+
+```sh
+cargo run -p ctf --bin deploy_levels -- ethereum
+```
+
+It writes `ctfs.json` and nothing else. `DEPLOY_RPC_URL` points it at another
+Anvil. The Ethernaut progression test connects to `http://127.0.0.1:8545`; it
+does not start Anvil or redeploy levels.
 
 ## Practice
 
@@ -105,7 +109,6 @@ already-deployed level contracts you usually need no `sol!` at all: the ctf
 level modules re-export their bindings, e.g.
 `use ctf::ethereum::ethernaut::lvl11_elevator::*;` gives you `Elevator`.
 
-If anything reports `connection refused` on port 8545, run `devenv up` (or start
-the saved-state Anvil shown above). If you deploy a new set of levels, restart
-your practice chain with the matching new `state.json` so its addresses agree
-with `ctfs.json`.
+If anything reports `connection refused` on port 8545, run `devenv up`. If you
+redeploy by hand, the new `ctfs.json` matches the node you deployed to; a
+restarted Anvil is a different chain and needs its own deployment.

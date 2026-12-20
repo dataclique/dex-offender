@@ -4,13 +4,11 @@
 # levels and the offender identity live under .sui and survive restarts.
 #
 # Genesis creation needs the dev shell's cargo and sui; `devenv up` runs
-# this script from that shell.
+# this script from that shell. Output goes to stdout because the process
+# log does not carry stderr. A failed genesis ends the script with cargo's
+# exit code, so the network never starts without one.
 
 def main [] {
-  let genesis = (cargo run --locked -p ctf --features sui --bin deploy_levels -- sui-genesis | complete)
-  if $genesis.exit_code != 0 {
-    error make { msg: $"sui genesis failed: ($genesis.stderr)" }
-  }
-  print ($genesis.stdout | str trim)
-  exec sui start --network.config .sui/sui-localnet
+    ^sh -c "cargo run --locked -p ctf --features sui --bin deploy_levels -- sui-genesis 2>&1"
+    ^sh -c "exec sui start --network.config .sui/sui-localnet 2>&1"
 }

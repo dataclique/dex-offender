@@ -132,33 +132,14 @@
                   -x "run $features -- --track $track"
               '';
 
-              scripts.deploy-levels.exec = ''
-                if [ -f state.json ]; then
-                  rm -v state.json
-                fi
-                cargo run -p ctf --bin deploy_levels
-              '';
-
               # https://devenv.sh/processes/ — `devenv up` starts the
-              # practice chains and runs one idempotent level deployment
-              # per chain once that chain's RPC answers. Ethereum is the
-              # exception: it is redeployed from scratch before Anvil loads
-              # state.json, so every start resets the fork and solved
-              # Ethereum levels. Each deployment runs once: a failure stays
-              # visible in its own log instead of being replayed.
+              # practice chains and runs one level deployment per chain
+              # once that chain's RPC answers. Anvil starts as a fresh
+              # mainnet fork every time, so solved Ethereum levels reset on
+              # restart. Each deployment runs once: a failure stays in its
+              # own log instead of being replayed.
               processes = {
-                anvil = {
-                  exec = "anvil --state state.json --code-size-limit 50000";
-                  after = [ "devenv:processes:deploy-ethereum@completed" ];
-                };
-
-                # One-shot processes: they complete and stay Completed —
-                # do NOT set availability.exit_on_end here, that shuts the
-                # whole project down when the process ends.
-                "deploy-ethereum" = {
-                  exec = "nu ${./scripts/deploy-ethereum-on-up.nu}";
-                  restart.on = "never";
-                };
+                anvil.exec = "nu ${./scripts/anvil-on-up.nu}";
 
                 # One-time genesis under .sui (pre-funds the persisted
                 # offender), then the network in the foreground. State,
@@ -166,10 +147,19 @@
                 sui-localnet.exec = "nu ${./scripts/sui-persistent.nu}";
 
                 surfpool.exec = pkgs.lib.concatStringsSep " " [
-                  "surfpool start --offline --no-deploy --no-tui --no-studio"
+                  "sh -c"
+                  "'surfpool start --offline --no-deploy --no-tui --no-studio"
                   "--host 127.0.0.1 --port 8899 --ws-port 8900"
-                  "--db .solana/surfpool --surfnet-id dex-offender"
+                  "--db .solana/surfpool --surfnet-id dex-offender 2>&1'"
                 ];
+
+                # One-shot processes: they complete and stay Completed —
+                # do NOT set availability.exit_on_end here, that shuts the
+                # whole project down when the process ends.
+                "deploy-ethereum" = {
+                  exec = "nu ${./scripts/deploy-on-up.nu} ethereum";
+                  restart.on = "never";
+                };
 
                 "deploy-solana" = {
                   exec = "nu ${./scripts/deploy-on-up.nu} solana";

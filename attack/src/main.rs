@@ -84,10 +84,9 @@ async fn verify_board_matches_chain(roles: &Roles) -> eyre::Result<()> {
     eyre::ensure!(
         !code.is_empty(),
         "your chain has no contract at the board's level-01 address ({probe})\n\
-         The running Anvil does not match ctfs.json. Restart it from the\n\
-         matching state (mind your working directory):\n\
-         anvil --state state.json --code-size-limit 50000\n\
-         (redeploy first with: cargo run -p ctf --bin deploy_levels)"
+         The running Anvil does not match ctfs.json. Restart `devenv up`,\n\
+         which starts a fresh Anvil and deploys the levels onto it\n\
+         (or redeploy by hand with: cargo run -p ctf --bin deploy_levels -- ethereum)"
     );
     Ok(())
 }
@@ -835,9 +834,7 @@ async fn ethereum_track() -> eyre::Result<()> {
     let roles = Roles::new(&url)?;
     if let Err(error) = roles.provider().get_block_number().await {
         eprintln!("{RED}Cannot reach your practice chain at {url}.{RESET}");
-        eprintln!(
-            "Start it with: anvil --state state.json --code-size-limit 50000"
-        );
+        eprintln!("Start it with: devenv up");
         eprintln!(
             "No saved deployment yet? Run: cargo run -p ctf --bin deploy_levels"
         );
