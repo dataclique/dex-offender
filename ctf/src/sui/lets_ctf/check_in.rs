@@ -13,12 +13,11 @@ use std::time::{Duration, Instant};
 use sui_rpc::proto::sui::rpc::v2::owner::OwnerKind;
 use sui_sdk_types::Address;
 
-/// Compiled check_in bytecode (build the pinned package directly:
-/// `sui move build` in lib/lets-ctf/src/01_check_in/check_in with the
-/// gitee→github git URL rewrite — see scripts/build-sui-levels.nu).
-const CHECK_IN_MODULE: &[u8] = include_bytes!(
-    "../../../../lib/lets-ctf/src/01_check_in/check_in/build/check_in/bytecode_modules/check_in.mv"
-);
+/// Compiled check_in bytecode, kept in the repository like the mysten-ctf
+/// fixtures. `scripts/build-sui-levels.nu` rebuilds it from the pinned
+/// lets-ctf package and refreshes this copy.
+const CHECK_IN_MODULE: &[u8] =
+    include_bytes!("../../../fixtures/lets_ctf/check_in/check_in.mv");
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Target {

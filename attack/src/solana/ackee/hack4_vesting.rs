@@ -1,21 +1,21 @@
-//! Ackee Bootcamp 4 — Vesting.
+//! Ackee 4 — Vesting.
 //!
-//! Goal: Initialize the vesting escrow, then withdraw early so
-//! `reveal_secret(secret)` succeeds for the holder.
-//! Harness status: partially playable — the pinned program's
-//! Token-2022 CPI encoding is rejected by the runtime's bundled token
-//! program (see ctf/src/solana/bootcamp/level_4.rs for the exact
-//! blocker); everything up to that CPI is verified working.
+//! Goal: Reveal and submit the vesting secret.
 //!
-//! Sources:
-//! https://github.com/Ackee-Blockchain/Solana-Auditors-Bootcamp/tree/bc0d25cce79b482599a2dde37c3fb112e17e9d0d/Capture-the-Flag/level-4
+//! Level sources (pinned checkout in this repo):
+//! lib/solana-auditors-bootcamp/Capture-the-Flag/level-4
+//! Upstream (commit bc0d25c; HINTS/ spoilers sit one directory up):
+//! https://github.com/Ackee-Blockchain/Solana-Auditors-Bootcamp/tree/bc0d25c/Capture-the-Flag/level-4
+
+use ctf::solana::ackee::level_4::Target;
 
 pub struct Exploit;
 
 pub async fn attack(
-    target: &ctf::solana::bootcamp::level_4::Target,
+    target: &Target,
     offender: &ctf::solana::SolActor,
 ) -> eyre::Result<()> {
+    // Once you have the answer: submit_answer!(secret)?;
     // TODO: exploit the level
     let _ = (target, offender);
     Ok(())

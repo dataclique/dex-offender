@@ -4,6 +4,9 @@
 //! contracts. Your offender account receives five deposit tokens at setup;
 //! `isBettor(offender)` must become true.
 //!
+//! The target holds the `BetHouse` instance; the `Pool` and both
+//! tokens are exposed by the public getters on `BetHouse` and `Pool`.
+//!
 //! https://github.com/OpenZeppelin/ethernaut/blob/d05643a/contracts/src/levels/BetHouse.sol
 
 use async_trait::async_trait;

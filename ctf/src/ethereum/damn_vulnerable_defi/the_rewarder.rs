@@ -344,7 +344,6 @@ impl Level for Target {
         let distributor_dvt = dvt.balanceOf(self.address).call().await?;
         let distributor_weth = weth.balanceOf(self.address).call().await?;
 
-        println!("Checking that the distributor's DVT and WETH were swept...");
         let swept =
             distributor_dvt < MAX_DVT_LEFT && distributor_weth < MAX_WETH_LEFT;
         let recovered = dvt.balanceOf(self.recovery).call().await?

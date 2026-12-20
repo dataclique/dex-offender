@@ -1,17 +1,21 @@
-//! Ackee Bootcamp 5 — Guardian Escrow.
+//! Ackee 5 — Guardian Escrow.
 //!
-//! Goal: Initialize the guardian-protected escrow, then obtain the
-//! secret.
+//! Goal: Reveal and submit the guardian escrow secret.
 //!
-//! Sources:
-//! https://github.com/Ackee-Blockchain/Solana-Auditors-Bootcamp/tree/bc0d25cce79b482599a2dde37c3fb112e17e9d0d/Capture-the-Flag/level-5
+//! Level sources (pinned checkout in this repo):
+//! lib/solana-auditors-bootcamp/Capture-the-Flag/level-5
+//! Upstream (commit bc0d25c; HINTS/ spoilers sit one directory up):
+//! https://github.com/Ackee-Blockchain/Solana-Auditors-Bootcamp/tree/bc0d25c/Capture-the-Flag/level-5
+
+use ctf::solana::ackee::level_5::Target;
 
 pub struct Exploit;
 
 pub async fn attack(
-    target: &ctf::solana::bootcamp::level_5::Target,
+    target: &Target,
     offender: &ctf::solana::SolActor,
 ) -> eyre::Result<()> {
+    // Once you have the answer: submit_answer!(secret)?;
     // TODO: exploit the level
     let _ = (target, offender);
     Ok(())

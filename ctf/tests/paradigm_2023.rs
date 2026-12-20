@@ -39,8 +39,9 @@ async fn deploys_paradigm_2023_levels() {
     assert!(board.hello_world.address != alloy::primitives::Address::ZERO);
     assert!(board.cosmic_radiation.address != alloy::primitives::Address::ZERO);
 
-    // The seven newly wired set_ups must land on this local chain.
+    // The eight locally deployable set_ups must land on this local chain.
     let expect_deployed = [
+        ("black_sheep", board.black_sheep.is_some()),
         ("dragon_tyrant", board.dragon_tyrant.is_some()),
         ("dropper", board.dropper.is_some()),
         ("enterprise_blockchain", board.enterprise_blockchain.is_some()),

@@ -26,7 +26,14 @@
       system:
       let
         pkgs = import nixpkgs { inherit system; };
-        foundry-pkg = foundry.defaultPackage.${system};
+        # The prebuilt foundry binaries link libudev on Linux, which
+        # foundry-bin's autoPatchelf search path does not provide; supply
+        # it so the package builds on Linux runners.
+        foundry-pkg = (foundry.defaultPackage.${system}).overrideAttrs (old: {
+          buildInputs =
+            (old.buildInputs or [ ])
+            ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [ pkgs.systemdMinimal ];
+        });
         forge = "${foundry-pkg}/bin/forge";
         channel = fenix.packages.${system}.stable;
 
@@ -108,19 +115,57 @@
 
               scripts.watch-levels.exec = ''
                 set -e
+                track="$1"
+                features=""
+                case "$track" in
+                  ethereum|solana) ;;
+                  sui) features="--features sui" ;;
+                  *)
+                    echo "usage: watch-levels <ethereum|solana|sui>" >&2
+                    exit 1
+                    ;;
+                esac
                 cd "$(git -c core.fsmonitor=false rev-parse --show-toplevel)"
                 cargo watch --poll --no-vcs-ignores --no-dot-ignores \
                   -w attack/src -w ctf/src \
                   -w Cargo.toml -w attack/Cargo.toml -w ctf/Cargo.toml \
-                  -x run
+                  -x "run $features -- --track $track"
               '';
 
-              scripts.deploy-levels.exec = ''
-                if [ -f state.json ]; then
-                  rm -v state.json
-                fi
-                cargo run -p ctf --bin deploy_levels
-              '';
+              # https://devenv.sh/processes/ — `devenv up` starts the
+              # practice chains and runs one level deployment per chain
+              # once that chain's RPC answers. Anvil starts as a fresh
+              # mainnet fork every time, so solved Ethereum levels reset on
+              # restart. Each deployment runs once: a failure stays in its
+              # own log instead of being replayed.
+              processes = {
+                anvil.exec = "nu ${./scripts/anvil-on-up.nu}";
+
+                # One-time genesis under .sui (pre-funds the persisted
+                # offender), then the network in the foreground. State,
+                # solved levels and the identity survive `devenv up`.
+                sui-localnet.exec = "nu ${./scripts/sui-persistent.nu}";
+
+                surfpool.exec = "nu ${./scripts/surfpool-on-up.nu}";
+
+                # One-shot processes: they complete and stay Completed —
+                # do NOT set availability.exit_on_end here, that shuts the
+                # whole project down when the process ends.
+                "deploy-ethereum" = {
+                  exec = "nu ${./scripts/deploy-on-up.nu} ethereum";
+                  restart.on = "never";
+                };
+
+                "deploy-solana" = {
+                  exec = "nu ${./scripts/deploy-on-up.nu} solana";
+                  restart.on = "never";
+                };
+
+                "deploy-sui" = {
+                  exec = "nu ${./scripts/deploy-on-up.nu} sui";
+                  restart.on = "never";
+                };
+              };
               # https://devenv.sh/pre-commit-hooks/
               git-hooks.hooks = {
                 nixfmt = {

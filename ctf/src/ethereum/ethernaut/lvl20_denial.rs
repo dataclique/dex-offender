@@ -57,19 +57,15 @@ impl Level for Target {
         }
 
         let contract = Denial::new(self.address, deployer.provider().clone());
+        // Simulated: a real withdrawal would drain an unsolved level below
+        // its own threshold and make it unsolvable.
         let result = contract
             .withdraw()
             .from(deployer.address())
             .gas(1_000_000)
-            .send()
+            .call()
             .await;
 
-        match result {
-            Err(_) => Ok(true),
-            Ok(pending) => {
-                let receipt = pending.get_receipt().await?;
-                Ok(!receipt.status())
-            }
-        }
+        Ok(result.is_err())
     }
 }

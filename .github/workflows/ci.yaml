@@ -39,7 +39,9 @@ jobs:
 
   ci:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # foundry builds from source on Linux inside the flake shell, which
+    # is slower than a prebuilt toolchain download.
+    timeout-minutes: 60
     steps:
       # move-over-ctf's pinned tree contains a dangling nested gitlink
       # (openzeppelin-ui with no URL), so recursive checkout fails; the
@@ -48,9 +50,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Initialize EVM submodules
+      - name: Initialize submodules
         # hana's canonical LFS objects are gone (404 server-side); the EVM
         # build never needs them, so LFS smudging is skipped for pointers.
+        # solana-auditors-bootcamp ships the prebuilt .so and IDL the cpi
+        # crate compiles against.
         run: |
           git submodule update --init --recursive \
             lib/forge-std \
@@ -58,51 +62,82 @@ jobs:
             lib/damn-vulnerable-defi \
             lib/paradigm-ctf-2021 \
             lib/paradigm-ctf-2022 \
-            lib/paradigm-ctf-2023
+            lib/paradigm-ctf-2023 \
+            lib/solana-auditors-bootcamp
         env:
           GIT_LFS_SKIP_SMUDGE: '1'
 
-      - name: Install Foundry
-        uses: foundry-rs/foundry-toolchain@908c540300062bd5a7e473851cdb4282204cee09 # v1.9.1
-
-      - name: Check Solidity formatting
-        run: forge fmt --check
-
-      - name: Build attack helper contracts
-        run: forge build
-
       - uses: cachix/install-nix-action@448cde739abec1eaf0646249e3d25bb8d9bc7702 # v31.11.2
 
-      - name: Build upstream challenge contracts in place
-        # forge comes from foundry-toolchain; the Linux dev shell cannot
-        # build the foundry.nix package, so only nushell comes from nixpkgs.
-        run: nix --accept-flake-config run nixpkgs#nushell -- scripts/build-contracts.nu
+      # Everything below runs inside the flake shell: the same locked
+      # nixpkgs, fenix toolchain, and foundry build that drive local
+      # development — no toolchain actions, no registry refs, no version
+      # divergence.
+      - name: Check Solidity formatting
+        run: nix --accept-flake-config develop --impure -L -c forge fmt --check
 
-      - name: Install toolchain
-        uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable
+      - name: Build attack helper contracts
+        run: nix --accept-flake-config develop --impure -c forge build
+
+      - name: Build upstream challenge contracts in place
+        run: nix --accept-flake-config develop --impure -c nu scripts/build-contracts.nu
 
       - uses: Swatinem/rust-cache@6323deb102c322ba6fcbdcafc7e3dddab59af2b6 # v2.9.2
         with:
           cache-on-failure: true
 
       - name: Build crates
-        run: cargo build --workspace --all-targets --locked
+        run: nix --accept-flake-config develop --impure -c cargo build --workspace --all-targets --locked
 
       - name: Lint
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+        run: nix --accept-flake-config develop --impure -c cargo clippy --workspace --all-targets --locked -- -D warnings
 
-      - name: Run the level runner on the saved deployment
+      - name: Unit tests and CPI client interfaces
+        # attack's full Ethernaut run replays the player's node and belongs to
+        # the owner's machine, not CI; everything else is offline.
         shell: bash
         run: |
-          cargo run -p ctf --bin deploy_levels --locked
-          anvil --load-state state.json --code-size-limit 50000 --quiet &
-          anvil_pid=$!
-          trap 'kill "$anvil_pid"; wait "$anvil_pid" || true' EXIT
-          for attempt in {1..50}; do
-            if cast block-number --rpc-url http://127.0.0.1:8545; then
-              break
-            fi
-            sleep 0.1
-          done
-          cast block-number --rpc-url http://127.0.0.1:8545
-          cargo run --locked
+          nix --accept-flake-config develop --impure -c cargo test --workspace --exclude attack --locked --lib --test interface
+          nix --accept-flake-config develop --impure -c cargo test -p attack --locked --lib -- --skip ethereum::ethernaut::tests::attack
+          nix --accept-flake-config develop --impure -c cargo test -p ctf --features sui --locked --bin deploy_levels
+          nix --accept-flake-config develop --impure -c cargo test -p ctf --locked \
+            --test paradigm_2021 --test paradigm_2022 --test deploy_levels --test hana \
+            --test ackee_debug --test ctfs_json_paths --test role_senders --test raw_deploy_smoke \
+            --test plant_uniswap_factory --test recovery_level --test broker_deploy \
+            --test farmer_deploy --test swap_deploy --test wallet_mining -- --test-threads=1
+
+      # Fresh-state checks: every non-fork level must deploy on an owned
+      # Anvil and report unsolved, including the DVD and Hello World
+      # levels that have no dedicated state assertions.
+      - name: Check every level starts unsolved
+        run: |
+          nix --accept-flake-config develop --impure -c cargo test -p ctf --locked \
+            --test ethernaut_all_fresh --test ethernaut_fresh_checks \
+            --test dvd_all_fresh --test dvd_fresh_checks \
+            --test paradigm_2023 --test paradigm_all_fresh -- --test-threads=8
+
+      - name: Verify level deployment on both chains
+        # Ethereum: deploy_levels spins its own owned, port-reserved
+        # Anvil. Solana: the isolated Surfpool fixture
+        # (ctf/tests/solana_localnet.rs) reserves a free port, spawns its
+        # own instance, health-gates it, deploys every level, and asserts
+        # unsolved-on-fresh plus idempotent redeployment. The runner CLI
+        # is smoke-checked; its track selection is covered by unit
+        # tests. Chain state stays out of the tree entirely.
+        shell: bash
+        run: |
+          nix --accept-flake-config develop --impure -c cargo run -p ctf --bin deploy_levels --locked -- ethereum
+          nix --accept-flake-config develop --impure -c cargo test -p ctf --test solana_localnet --locked -- --ignored --nocapture
+          nix --accept-flake-config develop --impure -c cargo run --locked -- --help
+
+      - name: Deploy the Sui levels on an isolated localnet
+        # Each test starts its own localnet from the dev shell's pinned `sui`
+        # and tears it down; the feature gate keeps the sui-sdk dependency
+        # out of the default build. Serial: one localnet per scratch dir.
+        shell: bash
+        run: |
+          nix --accept-flake-config develop --impure -c cargo test -p ctf --features sui --locked \
+            --test sui_smoke --test sui_core --test sui_check_in --test sui_lootboxes \
+            --test sui_moving_window --test sui_sabotage_arena --test sui_sdk_boundary \
+            --test sui_persistent \
+            -- --test-threads=1

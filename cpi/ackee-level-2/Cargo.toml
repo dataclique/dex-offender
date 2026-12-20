@@ -1,0 +1,18 @@
+[package]
+name = "ackee-level-2-cpi"
+version = "0.1.0"
+edition.workspace = true
+publish = false
+
+[features]
+default = ["cpi"]
+cpi = ["no-entrypoint", "no-idl"]
+no-entrypoint = []
+no-idl = []
+no-log-ix-name = []
+anchor-debug = []
+idl-build = ["anchor-lang/idl-build"]
+
+[dependencies]
+anchor-gen = { git = "https://github.com/dataclique/anchor-gen", rev = "b68cb6e91ebf61c398fa6de241783dd293cafb89" }
+anchor-lang = "1.2.2"

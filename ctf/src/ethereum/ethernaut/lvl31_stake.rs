@@ -24,7 +24,8 @@ sol!(
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Target {
-    pub address: Address,
+    /// The `Stake` staking contract — the level entry.
+    pub stake: Address,
 }
 
 #[async_trait]
@@ -35,8 +36,7 @@ impl Level for Target {
 
     fn from_file() -> eyre::Result<Self> {
         let ctfs = crate::CTFs::from_file()?;
-        let address = ctfs.ethereum.ethernaut.level31.address;
-        Ok(Target { address })
+        Ok(ctfs.ethereum.ethernaut.level31)
     }
 
     async fn set_up(roles: &Roles) -> eyre::Result<Self> {
@@ -48,7 +48,7 @@ impl Level for Target {
         let contract = Stake::deploy(provider, *weth.address()).await?;
 
         println!("Deployed the Stake contract at {}", contract.address());
-        Ok(Target { address: *contract.address() })
+        Ok(Target { stake: *contract.address() })
     }
 
     async fn check(&self, roles: &Roles) -> eyre::Result<bool> {
@@ -56,8 +56,8 @@ impl Level for Target {
 
         // Solved when: ETH balance > 0, totalStaked > balance,
         // you're a staker, and your stake is 0
-        let contract = Stake::new(self.address, provider.clone());
-        let eth_balance = provider.get_balance(self.address).await?;
+        let contract = Stake::new(self.stake, provider.clone());
+        let eth_balance = provider.get_balance(self.stake).await?;
         let total_staked = contract.totalStaked().call().await?;
         let is_staker =
             contract.Stakers(roles.offender.address()).call().await?;

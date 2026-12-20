@@ -1,23 +1,19 @@
 #![cfg(feature = "sui")]
 
-//! Sui Rust SDK boundary test: connect to a running localnet via the
-//! official MystenLabs/sui-rust-sdk client and perform a real read
-//! (latest checkpoint through the gRPC LedgerService). Skips when no
-//! localnet is up.
+//! Sui Rust SDK boundary test: start an owned localnet and perform a real
+//! read through the official MystenLabs/sui-rust-sdk client (latest
+//! checkpoint through the gRPC LedgerService).
 
+use ctf::sui::SuiLocalnet;
 use sui_rpc::proto::sui::rpc::v2::GetCheckpointRequest;
 use sui_rpc::proto::sui::rpc::v2::get_checkpoint_request::CheckpointId;
 
 #[tokio::test]
 async fn reads_latest_checkpoint_from_localnet() {
-    if std::env::var("SUI_LOCALNET_UP").is_err() {
-        eprintln!("SUI_LOCALNET_UP not set; skipping localnet boundary test");
-        return;
-    }
+    let (localnet, _roles) =
+        SuiLocalnet::start_with_roles().await.expect("localnet with roles");
 
-    let mut client: sui_rpc::Client =
-        sui_rpc::Client::new("http://127.0.0.1:9000")
-            .expect("grpc client construction");
+    let mut client = localnet.client();
 
     // no checkpoint id = latest; default mask returns sequence + digest
     let mut ledger = client.ledger_client();
@@ -35,4 +31,6 @@ async fn reads_latest_checkpoint_from_localnet() {
         "checkpoint read must come from fresh localnet, got {seq}"
     );
     let _ = CheckpointId::SequenceNumber(0); // api surface compile check
+
+    localnet.teardown().await.expect("teardown");
 }

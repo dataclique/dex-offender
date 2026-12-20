@@ -259,9 +259,6 @@ impl Level for Target {
             provider.clone(),
         );
 
-        println!(
-            "Checking that all positions are closed and the treasury swept..."
-        );
         // Mirror the upstream `_isSolved` conditions.
         for user in [
             address!("A11CE00000000000000000000000000000000000"),

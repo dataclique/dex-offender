@@ -12,5 +12,5 @@ pub async fn attack(
     _offender: &ctf::sui::SuiActor,
     _localnet: &ctf::sui::SuiLocalnet,
 ) -> eyre::Result<()> {
-    todo!("practice stub — compute the sha3 preimage and call get_flag")
+    eyre::bail!("practice stub — compute the sha3 preimage and call get_flag")
 }

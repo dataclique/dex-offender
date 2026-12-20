@@ -1,37 +1,31 @@
-//! Ackee Bootcamp 2 — Monster Battle.
+//! Ackee 2 — Monster Battle.
 //!
 //! Goal: Get `reveal_secret` to succeed for BOTH explorers — each needs
-//! enough experience and monsters defeated, and the two secrets (which
-//! you obtained in level 1) must match. The explorers start
-//! uninitialized; initializing them is part of the exploit.
+//! enough experience and monsters defeated, and the two supplied
+//! secrets must match. The explorers start uninitialized; discovering
+//! secret values `init_explorer` accepts and initializing both
+//! explorers is the exploit.
 //!
-//! Upstream starter (`tests/exploit.ts`): two fresh keypairs (user1,
-//! user2) with their `EXPLORER` PDAs pre-derived.
+//! The upstream `src-fragment` is partial disclosure, NOT the compiled
+//! source: it declares a different program id than the deployed one and
+//! stubs `reveal_secret` ("Nothing to see here") with no checks. The
+//! deployed `.so` and the IDL are the ground truth; read the fragment
+//! for the game rules and state layout only.
 //!
-//! Sources (readable source fragment upstream):
-//! https://github.com/Ackee-Blockchain/Solana-Auditors-Bootcamp/tree/bc0d25cce79b482599a2dde37c3fb112e17e9d0d/Capture-the-Flag/level-2/src-fragment
-//! https://github.com/Ackee-Blockchain/Solana-Auditors-Bootcamp/blob/bc0d25cce79b482599a2dde37c3fb112e17e9d0d/Capture-the-Flag/level-2/target/idl/level_2.json
-//! https://github.com/Ackee-Blockchain/Solana-Auditors-Bootcamp/blob/bc0d25cce79b482599a2dde37c3fb112e17e9d0d/Capture-the-Flag/level-2/tests/exploit.ts
-//! https://github.com/Ackee-Blockchain/Solana-Auditors-Bootcamp/tree/bc0d25cce79b482599a2dde37c3fb112e17e9d0d/Capture-the-Flag/HINTS/level-2
-//! (HINTS are the upstream's progressive spoilers — open only if you
-//! want them.)
+//! Level sources (pinned checkout in this repo):
+//! lib/solana-auditors-bootcamp/Capture-the-Flag/level-2
+//! Upstream (commit bc0d25c; HINTS/ spoilers sit one directory up):
+//! https://github.com/Ackee-Blockchain/Solana-Auditors-Bootcamp/tree/bc0d25c/Capture-the-Flag/level-2
+
+use ctf::solana::ackee::level_2::Target;
 
 pub struct Exploit;
 
 pub async fn attack(
-    target: &ctf::solana::bootcamp::level_2::Target,
+    target: &Target,
     offender: &ctf::solana::SolActor,
 ) -> eyre::Result<()> {
-    // Starter context from the upstream exploit harness: two fresh
-    // keypairs and their explorer PDAs.
-    // let user1 = solana_sdk::signature::Keypair::new();
-    // let user2 = solana_sdk::signature::Keypair::new();
-    // let explorer1 = solana_sdk::pubkey::Pubkey::find_program_address(
-    //     &[b"EXPLORER", user1.pubkey().as_ref()],
-    //     &target.program_id,
-    // )
-    // .0;
-
+    // Once you have the answer: submit_answer!(secret)?;
     // TODO: exploit the level
     let _ = (target, offender);
     Ok(())

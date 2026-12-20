@@ -1,8 +1,7 @@
 # DEX OFFENDER
 
-Smart-contract CTFs with a Rust practice harness using
-[Alloy](https://github.com/alloy-rs/alloy). Write attacks in the existing
-`attack/` modules. Fallback is the only supplied solution.
+Smart-contract CTFs with a Rust practice harness. Write solutions in the
+existing level scaffolds under `attack/src/`.
 
 ## Setup
 
@@ -16,289 +15,124 @@ forge build
 nu scripts/build-contracts.nu
 ```
 
-`cargo run -p ctf --bin deploy_levels` deploys both chains by default; the
-Solana side needs Surfpool running (see the Solana section for the one-line
-startup), or use `-- ethereum` until you start it.
+Without direnv, enter the locked shell with `nix develop --impure`. The separate
+`move-over-ctf` command skips a nested UI gitlink with no upstream URL.
+
+Start the practice services with `devenv up`. Follow the guide for your track
+for deployment and play:
+
+- [Ethereum](docs/ethereum.md)
+- [Solana](docs/solana.md)
+- [Sui](docs/sui.md)
+- [How the chain models compare](docs/chain-models.md)
+- [What is verified about each level](docs/verification.md)
+
+## Level status
+
+`owner commit` means a commit titled `solve ...` on `gleb/solutions` claims a
+solve. `repo` means a solution ships in the repository. Both are claims about
+the setup as it was at that commit. Rows marked `replayed and solved` were run
+by the runner against a scratch deployment on that date. Every other row has no
+recorded solve on the current setup, there is no automated solve check, and any
+such row can hide a broken setup. Update the row in the commit that records a
+solve.
+
+What is verified about each level, per level, is recorded in
+[the verification guide](docs/verification.md): deployment and
+unsolved-on-fresh, the completion check against upstream, the initial state
+against upstream, and whether a solve was ever run. The guide also lists what is
+not verified.
+
+### Ethereum
+
+| Level                                 | Solve claim  | Source                                                                                             |
+| ------------------------------------- | ------------ | -------------------------------------------------------------------------------------------------- |
+| Ethernaut 1 Fallback                  | repo         | hack01_fallback.rs; replayed and solved on a scratch chain, 2026-12-08                             |
+| Ethernaut 2 Fallout                   | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 3 Coin Flip                 | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 4 Telephone                 | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 5 Token                     | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 6 Delegation                | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 7 Force                     | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 8 Vault                     | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 9 King                      | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 10 Re-entrancy              | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 11 Elevator                 | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 12 Privacy                  | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 13 GatekeeperOne            | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 14 GatekeeperTwo            | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 15 NaughtCoin               | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 16 Preservation             | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 17 Recovery                 | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 18 MagicNum                 | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 19 AlienCodex               | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 20 Denial                   | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 21 Shop                     | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 22 Dex                      | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 23 DexTwo                   | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 24 PuzzleWallet             | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 25 Motorbike                | owner commit | gleb/solutions; satisfied the harness check on the 2026-12-08 replay, see the Motorbike note above |
+| Ethernaut 26 DoubleEntryPoint         | owner commit | gleb/solutions; replayed and solved on a scratch chain, 2026-12-08                                 |
+| Ethernaut 27 GoodSamaritan            | none         |                                                                                                    |
+| Ethernaut 28 GatekeeperThree          | none         |                                                                                                    |
+| Ethernaut 29 Switch                   | none         |                                                                                                    |
+| Ethernaut 30 HigherOrder              | none         |                                                                                                    |
+| Ethernaut 31 Stake                    | none         |                                                                                                    |
+| Ethernaut 32 Impersonator             | none         |                                                                                                    |
+| Ethernaut 33 Magic Animal Carousel    | none         |                                                                                                    |
+| Ethernaut 34 Bet House                | none         |                                                                                                    |
+| Ethernaut 35 Elliptic Token           | none         |                                                                                                    |
+| Ethernaut 36 Cashback                 | none         |                                                                                                    |
+| Ethernaut 37 Impersonator Two         | none         |                                                                                                    |
+| Ethernaut 38 UniqueNFT                | none         |                                                                                                    |
+| Ethernaut 39 Forger                   | none         |                                                                                                    |
+| Ethernaut 40 NotOptimisticPortal      | none         |                                                                                                    |
+| Paradigm 2023 Hello World             | none         |                                                                                                    |
+| Damn Vulnerable DeFi 1 Unstoppable    | none         |                                                                                                    |
+| Damn Vulnerable DeFi 2 Naive Receiver | none         |                                                                                                    |
+| Damn Vulnerable DeFi 3 Truster        | none         |                                                                                                    |
+| Damn Vulnerable DeFi 4 Side Entrance  | none         |                                                                                                    |
+| Damn Vulnerable DeFi 5 The Rewarder   | none         |                                                                                                    |
+| Damn Vulnerable DeFi 6 Selfie         | none         |                                                                                                    |
+| Damn Vulnerable DeFi 7 Compromised    | none         |                                                                                                    |
+| Damn Vulnerable DeFi 8 Puppet         | none         |                                                                                                    |
+| Damn Vulnerable DeFi 9 PuppetV2       | none         |                                                                                                    |
+| Damn Vulnerable DeFi 10 FreeRider     | none         |                                                                                                    |
+| Damn Vulnerable DeFi 11 Backdoor      | none         |                                                                                                    |
+| Damn Vulnerable DeFi 12 Climber       | none         |                                                                                                    |
+| Damn Vulnerable DeFi 13 Wallet Mining | none         |                                                                                                    |
+| Damn Vulnerable DeFi 14 PuppetV3      | none         |                                                                                                    |
+| Damn Vulnerable DeFi 15 ABI Smuggling | none         |                                                                                                    |
+| Damn Vulnerable DeFi 16 Shards        | none         |                                                                                                    |
+
+### Solana
+
+| Level                   | Solve claim  | Source                                                              |
+| ----------------------- | ------------ | ------------------------------------------------------------------- |
+| Ackee 1 Ancient Vault   | owner commit | saved submission hashes to level 2's public commitment (2026-12-09) |
+| Ackee 2 Monster Battle  | none         |                                                                     |
+| Ackee 3 Hidden Faction  | none         |                                                                     |
+| Ackee 4 Vesting         | none         |                                                                     |
+| Ackee 5 Guardian Escrow | none         |                                                                     |
+
+Ackee 1 completes on a verified `submit_answer!` alone; see
+[the Solana guide](docs/solana.md#playing).
 
-`move-over-ctf` is initialized separately without recursion because its pinned
-upstream revision contains an `openzeppelin-ui` gitlink without a URL. Its
-challenge sources are preserved; the unused nested UI checkout is skipped.
+### Sui
 
-Use direnv with nix-direnv. Without direnv, enter the environment manually with
-`nix develop --impure`.
+| Level                     | Solve claim | Source |
+| ------------------------- | ----------- | ------ |
+| lets-ctf check_in         | none        |        |
+| mysten-ctf lootboxes      | none        |        |
+| mysten-ctf sabotage_arena | none        |        |
+| mysten-ctf moving_window  | none        |        |
 
-## Ethereum
+See [the Sui guide](docs/sui.md#playing).
 
-The deployment command creates `ctfs.json` and `state.json`, then stops its
-temporary Anvil. Start your practice chain from that saved deployment in a
-separate terminal:
-
-```sh
-anvil --state state.json --code-size-limit 50000
-```
-
-Keep it running. The Ethernaut progression test connects to
-`http://127.0.0.1:8545`; it does not start Anvil or redeploy levels. `--state`
-loads the saved deployment and writes the updated state when Anvil exits,
-preserving completed levels between sessions.
-
-## Solana
-
-```sh
-# First start: load the prepared initial accounts into persistent storage.
-surfpool start --offline --no-deploy \
-  --db solana-state.sqlite --surfnet-id dex-offender
-
-# Subsequent starts: resume progress without reapplying initial accounts.
-surfpool start --offline --no-deploy \
-  --db solana-state.sqlite --surfnet-id dex-offender
-```
-
-## Practice
-
-Run the watcher from the repository:
-
-```sh
-watch-levels
-```
-
-That is `cargo watch -x run` (plus the path list that makes saves in hidden Git
-worktrees count). Every save reruns the level runner against your chain:
-
-- levels you already solved print `✓ already solved` and skip their attacks;
-- a level you just solved gets the full `CONGRATULATIONS` banner, in green;
-- the run stops at the first unsolved or failed level and prints `Next up:`; an
-  uncheckable level prints `Blocked at:` instead. Later levels are not touched.
-
-Progression is Ethernaut 1–40, then Paradigm 2023 Hello World, then Damn
-Vulnerable DeFi. The runner prints `Progress: X/N solved` when it stops at a
-level, or an all-solved message after completing every level. For a single run
-without watching:
-
-```sh
-cargo run
-```
-
-It connects to your practice Anvil at `http://127.0.0.1:8545`; set
-`ATTACK_RPC_URL` to point it elsewhere. If it cannot reach the chain it tells
-you which command to start.
-
-`cargo test -p attack -- --nocapture` runs Ethernaut as one sequential test that
-fails at the first unsolved level — a strict progress gate. CI uses the runner
-instead.
-
-Open the existing `attack/src/ethereum/ethernaut/hackNN_name.rs` for the level
-you want to solve. Its header gives the goal and direct contract-source URL.
-Write your solution in `Exploit::attack`; it is already wired into the runner
-and the test.
-
-`target` contains the deployed instance address and any helper addresses.
-`offender` is your player account. Its provider defaults to the offender: use
-`offender.provider()` for deployments and calls. Explicit `.from(...)` overrides
-are supported; `roles.provider()` defaults to the deployer for setup. Do not use
-real keys or funds.
-
-Every Ethernaut level carries its upstream hint out of sight: call `hint!();`
-anywhere inside your `attack()` to print it when you want it.
-
-### Attack helper contracts
-
-Need a Solidity contract for your attack (a fake `Building`, an exploit
-contract, anything)? Write it under `attack/contracts/<game>/` and build it with
-the root Foundry project:
-
-```sh
-forge build
-```
-
-The compiled artifact lands at `attack/out/<File>.sol/<Contract>.json`
-(gitignored — your solutions stay yours). Import level contracts in your
-Solidity via the root remappings:
-
-```solidity
-import "@ethernaut/Elevator.sol"; // lib/ethernaut/contracts/src/levels/
-import "@dvd/puppet/PuppetPool.sol"; // lib/damn-vulnerable-defi/src/
-```
-
-Also available: `@paradigm-2021/`, `@paradigm-2022/`, `@paradigm-2023/`, plus
-`@openzeppelin/contracts/` and the Uniswap/Safe libs from `lib/`.
-
-In your Rust attack code, `sol!` paths are relative to the crate directory —
-`attack/` — so the artifact path drops the `attack/` prefix:
-
-```rust
-use alloy::{sol, sol_types::SolContract};
-
-sol!(
-    #[sol(rpc)]
-    Example,
-    "out/Example.sol/Example.json"
-);
-```
-
-(`forge build` first — the artifact must exist when `sol!` expands.) For the
-already-deployed level contracts you usually need no `sol!` at all: the ctf
-level modules re-export their bindings, e.g.
-`use ctf::ethereum::ethernaut::lvl11_elevator::*;` gives you `Elevator`.
-
-If anything reports `connection refused` on port 8545, start the saved-state
-Anvil shown above. If you deploy a new set of levels, restart your practice
-chain with the matching new `state.json` so its addresses agree with
-`ctfs.json`.
-
-## Solana levels
-
-Solana wargames live under `attack/src/solana/<game>/` — Ackee Bootcamp
-(`ackee/hack1_ancient_vault.rs` … `hack5_guardian_escrow.rs`) and Paradigm 2022
-(`paradigm2022/hack_hana.rs`). Each stub header names the goal and the pinned
-upstream sources; no solutions ship.
-
-### Localnet and deployment
-
-The Solana track runs on a persistent local [Surfpool](https://surfpool.dev)
-chain. Start it once in the background:
-
-```sh
-surfpool start --offline --no-deploy --no-tui --no-studio \
-  --host 127.0.0.1 --port 8899 --ws-port 8900 \
-  --db .solana/surfpool --surfnet-id dex-offender
-```
-
-Its state lives under `.solana/` and survives restarts. Then deploy with
-`deploy_levels` — no flag deploys both chains, `-- ethereum` or `-- solana`
-picks one:
-
-```sh
-cargo run -p ctf --bin deploy_levels -- solana
-```
-
-This deploys the Ancient Vault at its canonical program id, creates your
-offender identity at `.solana/offender.json` (created once, never replaced) and
-airdrops it. The `solana` CLI is not needed; point one at the chain with
-`solana --url http://127.0.0.1:8899` if you want it.
-
-### Playing
-
-Flip `const TRACK` in `attack/src/main.rs` to `Track::Solana` and use the same
-`watch-levels` loop: every save replays the current level against the persistent
-chain, with the same banners and stop-at-first-unsolved gate. Progress is the
-chain state itself — your solved levels stay solved across runs, and your
-identity persists through `.solana/offender.json`.
-
-Inside `attack(target, offender)` — `offender` is your `SolActor`, whose
-`rpc_client()` talks to the localnet and whose keypair signs:
-
-```rust
-use solana_sdk::instruction::{AccountMeta, Instruction};
-
-let ix = Instruction::new_with_bincode(
-    target.program_id,
-    &discriminator_and_data, // Anchor 8-byte discriminator + args
-    vec![AccountMeta::new(offender.pubkey(), true)],
-);
-let message = Message::new(&[ix], Some(&offender.pubkey()));
-let tx = Transaction::new(
-    &[offender],
-    message,
-    offender.rpc_client().get_latest_blockhash().await?,
-);
-offender.rpc_client().send_and_confirm_transaction(&tx).await?;
-```
-
-### Bindings for a level's program
-
-Anchor programs get typed bindings two ways, both already wired:
-
-**`anchor-client` (recommended):** the `attack` crate depends on
-`anchor-client`. Build a typed program handle and call instructions with Rust
-types, no manual discriminators:
-
-```rust
-use anchor_client::{Client, Cluster};
-use ctf::solana::bootcamp::level_1::*; // re-exports the CPI types
-
-let client = Client::new(Cluster::Localnet, offender.keypair.clone());
-let program = client.program(target.program_id)?;
-// program.request() builds typed instructions from the IDL
-```
-
-**CPI crate:** level 1's IDL is compiled into `bootcamp-level-1-cpi` under
-`cpi/` (generated by `anchor-gen`), re-exported from the level module. Its types
-(instruction args, account structs) work with both approaches. More levels get
-CPI crates as they're verified.
-
-For reference when neither exists: the IDL files ship in the submodule
-(`lib/solana-auditors-bootcamp/Capture-the-Flag/level-N/target/idl/`),
-instruction discriminators are `sha256("global:<method>")[..8]`, account
-discriminators `sha256("account:<Struct>")[..8]`, and args are borsh (numbers
-little-endian, strings/vecs as `u32` length prefix + bytes).
-
-### Reading program state
-
-Accounts are plain bytes: fetch and borsh-decode, skipping the 8-byte account
-discriminator first.
-
-```rust
-use borsh::BorshDeserialize;
-
-let raw = offender
-    .rpc_client()
-    .get_account(&vault_pda)
-    .await?
-    .ok_or_else(|| eyre::eyre!("vault account missing"))?;
-let vault = Vault::deserialize(&mut &raw.data[8..])?;
-```
-
-Define `Vault` yourself with `#[derive(BorshDeserialize)]` mirroring the IDL
-(field order matters).
-
-### Writing program state
-
-On Solana, state only changes through the program's own instructions — that's
-the challenge path. Send them signed by your offender as shown above; extra
-signers (e.g. a freshly created account's keypair) join the same transaction's
-signer list.
-
-### Deploying your own attack program
-
-For these suites you don't need one: everything an exploit does — crafting
-arbitrary instructions, signing as several actors, driving CPI order — happens
-client-side in `attack()`. An on-chain helper would need an SBF toolchain, which
-this repo deliberately doesn't ship (that absence is exactly what blocks
-building otter-world/otterswap). If you ever do build a `.so` elsewhere,
-Surfpool's `surfnet_writeProgram` RPC (the same one the deployer uses) loads it
-at a fixed address on your localnet.
-
-`hint!()` exists there too, but no Solana level has a registered hint yet. Level
-4 (Vesting) is partially playable — its header documents the exact runtime
-blocker.
-
-## Where things live
-
-- `attack/src/ethereum/<game>/`: existing attack modules.
-- `ctf/src/ethereum/<game>/`: Rust target types, Alloy bindings, setup and
-  checks.
-- `lib/<game>/`: pinned upstream contract sources and original challenge text.
-- `lib/<game>/out/` (or the challenge's own `out/`): generated upstream Forge
-  artifacts consumed directly by Alloy's `sol!` macro. These are not committed.
-- `ctf/src/solana/`: LiteSVM harnesses.
-- `ctf/src/sui/`: experimental Sui integration, excluded from the default build.
-
-Rust compilation requires the generated artifacts. The setup commands build
-attack helpers with root `forge build` and upstream contracts in place with
-`nu scripts/build-contracts.nu`; no artifact-copy step is needed. Rerun them
-after updating submodule pins or contract sources. The build script also
-attempts the unregistered Paradigm 2023 Token Locker project; its known
-stack-too-deep failure is reported as a warning, not a successful build.
-
-## Build and formatting
+## Build checks
 
 ```sh
 cargo fmt --all --check
 cargo check --workspace --all-targets --locked
 cargo clippy --workspace --all-targets --locked -- -D warnings
 ```
-
-The development shell installs formatter hooks configured directly in
-`flake.nix`: Nix formatting, Rust formatting, Taplo for TOML and `deno fmt` for
-Markdown. Keep pinned upstream sources in `lib/` unchanged.

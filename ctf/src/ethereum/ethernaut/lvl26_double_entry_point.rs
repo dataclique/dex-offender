@@ -36,7 +36,8 @@ sol!(
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Target {
-    pub address: Address,
+    /// The `DoubleEntryPoint` token — the level entry contract.
+    pub double_entry_point: Address,
 }
 
 #[async_trait]
@@ -47,8 +48,7 @@ impl Level for Target {
 
     fn from_file() -> eyre::Result<Self> {
         let ctfs = crate::CTFs::from_file()?;
-        let address = ctfs.ethereum.ethernaut.level26.address;
-        Ok(Target { address })
+        Ok(ctfs.ethereum.ethernaut.level26)
     }
 
     async fn set_up(roles: &Roles) -> eyre::Result<Self> {
@@ -92,17 +92,18 @@ impl Level for Target {
             .await?;
 
         println!("Deployed the DoubleEntryPoint at {}", new_token.address());
-        Ok(Target { address: *new_token.address() })
+        Ok(Target { double_entry_point: *new_token.address() })
     }
 
     async fn check(&self, roles: &Roles) -> eyre::Result<bool> {
         let provider = roles.provider();
-        let contract = DoubleEntryPoint::new(self.address, provider.clone());
+        let instance =
+            DoubleEntryPoint::new(self.double_entry_point, provider.clone());
 
         // Mirror validateInstance: solved when the player set a Forta
         // detection bot and sweeping the legacy token still reverts
         // (raised alert) while the vault keeps its balance.
-        let forta_addr = contract.forta().call().await?;
+        let forta_addr = instance.forta().call().await?;
         let forta = Forta::new(forta_addr, provider.clone());
         let bot =
             forta.usersDetectionBots(roles.offender.address()).call().await?;
@@ -112,16 +113,18 @@ impl Level for Target {
 
         // Try sweeping the legacy (delegated-from) token: the alert raised by
         // the player's bot must make the sweep revert.
-        let legacy = contract.delegatedFrom().call().await?;
-        let vault_addr = contract.cryptoVault().call().await?;
+        let legacy = instance.delegatedFrom().call().await?;
+        let vault_addr = instance.cryptoVault().call().await?;
         let vault = CryptoVault::new(vault_addr, provider.clone());
+        // Simulated: a real sweep would move the legacy token out of an
+        // unsolved vault and leave the level in a state it never started in.
         let sweep = vault
             .sweepToken(legacy)
             .from(roles.offender.address())
-            .send()
+            .call()
             .await;
         let reverted = sweep.is_err();
-        let balance = contract.balanceOf(vault_addr).call().await?;
+        let balance = instance.balanceOf(vault_addr).call().await?;
         Ok(reverted && balance > U256::ZERO)
     }
 }

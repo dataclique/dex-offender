@@ -27,11 +27,12 @@ pub struct Paradigm2023 {
     pub cosmic_radiation: cosmic_radiation::Target,
     /// Requires a mainnet fork (reads hardcoded mainnet token addresses)
     pub grains_of_sand: Option<grains_of_sand::Target>,
-    /// Needs ISimpleBank helper contract deployed first
+    /// Deploys the Huff bank from recorded initcode, so a failed deployment
+    /// falls back to None like the other locally deployable levels.
     pub black_sheep: Option<black_sheep::Target>,
     /// Needs SystemConfiguration helper deployed first
     pub dai_plus_plus: Option<dai_plus_plus::Target>,
-    /// Needs DVM token helper deployed first
+    /// Requires a mainnet fork (clones the canonical DVM template)
     pub dodont: Option<dodont::Target>,
     /// Needs Factory + ItemShop + NFT helpers deployed first
     pub dragon_tyrant: Option<dragon_tyrant::Target>,
@@ -41,11 +42,11 @@ pub struct Paradigm2023 {
     pub enterprise_blockchain: Option<enterprise_blockchain::Target>,
     /// Needs MerkleDistributor helper deployed first
     pub free_real_estate: Option<free_real_estate::Target>,
-    /// Needs Bridge helper deployed first
+    /// Requires a mainnet fork (the canonical bridge)
     pub hopping_into_place: Option<hopping_into_place::Target>,
     /// Needs Split helper deployed first
     pub one_hundred_percent: Option<one_hundred_percent::Target>,
-    /// Needs Blackjack helper deployed first
+    /// Requires a mainnet fork (the canonical blackjack contract)
     pub skill_based_game: Option<skill_based_game::Target>,
     /// Needs Router helper deployed first
     pub suspicious_charity: Option<suspicious_charity::Target>,
@@ -68,14 +69,15 @@ pub async fn set_up_paradigm_2023(roles: &Roles) -> eyre::Result<Paradigm2023> {
     let suspicious_charity =
         suspicious_charity::Target::set_up(roles).await.ok();
     let dai_plus_plus = dai_plus_plus::Target::set_up(roles).await.ok();
+    let black_sheep = black_sheep::Target::set_up(roles).await.ok();
 
-    // Fork/toolchain-blocked (see field docs): grains_of_sand,
-    // black_sheep, dodont, hopping_into_place, skill_based_game.
+    // Fork-blocked (see field docs): grains_of_sand, dodont,
+    // hopping_into_place, skill_based_game.
     Ok(Paradigm2023 {
         hello_world,
         cosmic_radiation,
         grains_of_sand: None,
-        black_sheep: None,
+        black_sheep,
         dai_plus_plus,
         dodont: None,
         dragon_tyrant,

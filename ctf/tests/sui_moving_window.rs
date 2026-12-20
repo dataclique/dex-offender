@@ -37,12 +37,6 @@ fn flag_type_string_formats_with_package_address() {
 
 #[tokio::test]
 async fn deploys_moving_window_unsolved() {
-    if std::env::var("SUI_LOCALNET_TEST").is_err() {
-        eprintln!(
-            "SUI_LOCALNET_TEST not set; skipping moving_window live test"
-        );
-        return;
-    }
     use ctf::sui::SuiLocalnet;
     use ctf::sui::mysten_ctf::moving_window;
 

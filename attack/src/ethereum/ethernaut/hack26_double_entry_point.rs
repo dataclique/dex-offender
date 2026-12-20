@@ -1,8 +1,13 @@
 //! Ethernaut 26 — DoubleEntryPoint.
 //!
-//! Goal: Register a Forta detection bot for your offender account that blocks a
-//! legacy-token sweep from `CryptoVault` while preserving a positive vault
-//! balance of `DoubleEntryPoint` tokens.
+//! Goal: register a Forta detection bot for your offender account that
+//! raises an alert when `CryptoVault` sweeps the legacy token — the
+//! sweep must revert while the vault keeps a positive balance of
+//! `DoubleEntryPoint` tokens.
+//!
+//! The target holds the `DoubleEntryPoint` instance; the
+//! `CryptoVault`, the `Forta` registry and the legacy token hang off
+//! its public getters.
 //!
 //! https://github.com/OpenZeppelin/ethernaut/blob/d05643a/contracts/src/levels/DoubleEntryPoint.sol
 

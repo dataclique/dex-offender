@@ -2,18 +2,12 @@
 
 //! Sui chain-core lifecycle: guarded localnet start with genesis-funded
 //! in-harness roles, and teardown that frees the RPC port and removes
-//! scratch. Skips when SUI_LOCALNET_TEST isn't set (needs the
-//! dev-shell sui or SUI_BIN).
+//! scratch. Needs the dev-shell `sui` binary (or `SUI_BIN`).
 
 use ctf::sui::SuiLocalnet;
 
 #[tokio::test]
 async fn localnet_lifecycle_and_funded_roles() {
-    if std::env::var("SUI_LOCALNET_TEST").is_err() {
-        eprintln!("SUI_LOCALNET_TEST not set; skipping localnet core test");
-        return;
-    }
-
     // start + readiness + role funding (derivation end-to-end check)
     let (localnet, roles) = SuiLocalnet::start_with_roles()
         .await

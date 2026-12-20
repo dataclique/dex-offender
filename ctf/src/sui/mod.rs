@@ -6,16 +6,19 @@
 //! is generated from a template whose `accounts:` section pre-funds
 //! exactly those addresses — no faucet service, no CLI keystore, no
 //! secret-bearing output. The localnet runs the official `sui` CLI as a
-//! child process with everything under `.tmp/sui-localnet` (git-ignored,
+//! child process with everything under `.tmp/sui-localnet-<run>` (git-ignored,
 //! exclusively owned). Reads go through the official SDK's gRPC client.
-//! Set `SUI_LOCALNET_TEST=1` (plus `SUI_BIN` when needed) to run the
-//! live lifecycle tests.
+//! The live lifecycle tests always run: they need the dev-shell `sui`
+//! binary (or `SUI_BIN`).
 
 use blake2::Blake2bVar;
 use blake2::digest::{Update, VariableOutput};
 use ed25519_consensus::SigningKey;
+use eyre::WrapErr;
 use rand::rngs::OsRng;
 use std::{
+    fs::OpenOptions,
+    io::Write,
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     time::{Duration, Instant},
@@ -185,22 +188,31 @@ fn stop_child(child: &mut Child, reason: &str) -> eyre::Result<()> {
 }
 
 /// The `sui` binary (dev-shell provided; overridable via SUI_BIN).
-fn sui_command() -> Command {
+pub(crate) fn sui_command() -> Command {
     let bin = std::env::var("SUI_BIN").unwrap_or_else(|_| "sui".into());
     Command::new(bin)
 }
 
-/// Absolute scratch path anchored at the workspace root
-/// (cwd-independent).
-fn scratch_path() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join(".tmp/sui-localnet")
+/// Absolute scratch path for one owned localnet run, anchored at the
+/// workspace root (cwd-independent). The name is unique per call, so a
+/// directory left behind by an interrupted run never blocks the next one.
+fn scratch_path() -> eyre::Result<PathBuf> {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|error| {
+            eyre::eyre!("system clock is before the unix epoch: {error}")
+        })?
+        .as_nanos();
+    Ok(Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("..")
+        .join(format!(".tmp/sui-localnet-{}-{nanos}", std::process::id())))
 }
 
 /// Insert pre-funded accounts into a genesis template's `accounts:`
 /// section (right after the header line, preserving the dev account).
 /// Malformed templates (missing or duplicate `accounts:` headers)
 /// return a typed error instead of silently mis-funding.
-fn inject_accounts(
+pub(crate) fn inject_accounts(
     template: &str,
     accounts: &[Address],
 ) -> Result<String, GenesisTemplateError> {
@@ -276,8 +288,87 @@ pub struct PublishOutcome {
 /// One created object from publish effects.
 #[derive(Debug, Clone)]
 pub struct CreatedObject {
+    /// Object id as a `0x`-prefixed hex string.
     pub id: String,
+    /// Proto `owner::OwnerKind` value from the transaction effects.
+    /// `Unknown` (0) when the object carries no owner, which is how the
+    /// immutable package appears.
     pub owner_kind: i32,
+}
+
+/// Which created objects can be the published package.
+///
+/// The effects carry no type for created objects and the package has no
+/// owner, so the candidates are the created objects without one.
+#[derive(Debug, PartialEq)]
+enum PackageChoice {
+    /// Exactly one created object has no owner.
+    Known(String),
+    /// No created object lacks an owner.
+    Missing,
+    /// More than one lacks an owner; the chain must say which is a package.
+    Candidates(Vec<String>),
+}
+
+fn package_candidates(created: &[CreatedObject]) -> PackageChoice {
+    use sui_rpc::proto::sui::rpc::v2::owner::OwnerKind;
+    let mut unowned = created
+        .iter()
+        .filter(|object| object.owner_kind == OwnerKind::Unknown as i32)
+        .map(|object| object.id.clone());
+    let Some(first) = unowned.next() else {
+        return PackageChoice::Missing;
+    };
+    let rest: Vec<String> = unowned.collect();
+    if rest.is_empty() {
+        PackageChoice::Known(first)
+    } else {
+        PackageChoice::Candidates(std::iter::once(first).chain(rest).collect())
+    }
+}
+
+/// Addresses of the packages a compiled module links to: the addresses of
+/// its module handles (which include friend declarations) except its own.
+pub fn linked_addresses(module_bytes: &[u8]) -> eyre::Result<Vec<Address>> {
+    use move_binary_format::internals::ModuleIndex as _;
+    let module = move_binary_format::CompiledModule::deserialize_with_defaults(
+        module_bytes,
+    )
+    .map_err(|e| eyre::eyre!("deserialize move module: {e:?}"))?;
+    let self_address =
+        module.module_handles[module.self_handle_idx().into_index()].address;
+    let linked = module
+        .module_handles
+        .iter()
+        .map(|handle| handle.address)
+        .filter(|address| *address != self_address)
+        .map(|address| module.address_identifiers[address.into_index()])
+        .map(|address| {
+            Address::new(address.as_slice().try_into().expect("32 bytes"))
+        })
+        .collect();
+    Ok(linked)
+}
+
+/// Reject a module that links to a package missing from `dependencies`.
+fn ensure_dependencies_cover(
+    modules: &[Vec<u8>],
+    dependencies: &[Address],
+) -> eyre::Result<()> {
+    for module in modules {
+        for address in linked_addresses(module)? {
+            eyre::ensure!(
+                dependencies.contains(&address),
+                "a published module links to {address}, which is missing from the dependencies {dependencies:?}"
+            );
+        }
+    }
+    Ok(())
+}
+
+/// Whether a chain object is a published package.
+fn is_package(object: &sui_sdk_types::Object) -> bool {
+    matches!(object.data(), sui_sdk_types::ObjectData::Package(_))
 }
 
 impl PublishOutcome {
@@ -293,9 +384,11 @@ impl PublishOutcome {
     }
 }
 
-/// A running local Sui network owned by this handle.
+/// A running local Sui network. Owned mode spawns and tears down the
+/// child process; attached mode connects to an externally managed
+/// network (devenv up) and never stops or removes anything.
 pub struct SuiLocalnet {
-    child: Child,
+    child: Option<Child>,
     dir: PathBuf,
     client: sui_rpc::Client,
     torn_down: bool,
@@ -313,7 +406,7 @@ impl SuiLocalnet {
             }
         }
 
-        let dir = scratch_path();
+        let dir = scratch_path()?;
         // Exclusive ownership: the scratch must not exist at all — a
         // pre-existing path (even empty, even a symlink) is not ours to
         // regenerate or recursively delete.
@@ -351,7 +444,7 @@ impl SuiLocalnet {
         // genesis template pre-funding exactly the role addresses; the
         // template lives OUTSIDE the scratch dir so `genesis -f` never
         // wipes it, and is created fresh per run (exclusively ours).
-        let template_path = Self::template_path();
+        let template_path = Self::template_path(&dir);
         if template_path.symlink_metadata().is_ok() {
             cleanup_dir();
             return Err(eyre::eyre!(
@@ -439,7 +532,8 @@ impl SuiLocalnet {
             tokio::time::sleep(Duration::from_millis(1500)).await;
         };
 
-        let localnet = Self { child, dir, client, torn_down: false };
+        let localnet =
+            Self { child: Some(child), dir, client, torn_down: false };
 
         let (deployer_key, deployer_seed) = keys.remove(0);
         let (user_key, user_seed) = keys.remove(0);
@@ -490,6 +584,91 @@ impl SuiLocalnet {
         Ok((localnet, roles))
     }
 
+    /// The object `id` as the chain serves it right now. `Ok(None)` means
+    /// the chain does not serve it yet; a served object that fails to
+    /// decode is an error.
+    async fn read_object(
+        &self,
+        id: &str,
+    ) -> eyre::Result<Option<sui_sdk_types::Object>> {
+        use sui_rpc::field::{FieldMask, FieldMaskUtil};
+        use sui_rpc::proto::sui::rpc::v2::GetObjectRequest;
+
+        let mut client = self.client();
+        let mut ledger = client.ledger_client();
+        let mut request = GetObjectRequest::const_default();
+        request.object_id = Some(id.to_owned());
+        request.read_mask =
+            Some(FieldMask::from_paths(["bcs.value".to_string()]));
+        let Ok(response) = ledger.get_object(request).await else {
+            return Ok(None);
+        };
+        let Some(raw) = response
+            .into_inner()
+            .object
+            .and_then(|object| object.bcs)
+            .and_then(|bcs| bcs.value)
+        else {
+            return Ok(None);
+        };
+        let object = bcs::from_bytes(&raw).map_err(|error| {
+            eyre::eyre!("deserialize object {id}: {error:?}")
+        })?;
+        Ok(Some(object))
+    }
+
+    /// Whether the chain currently serves `id` as a package object.
+    pub async fn serves_package(&self, id: &Address) -> eyre::Result<bool> {
+        Ok(matches!(
+            self.read_object(&id.to_string()).await?,
+            Some(object) if is_package(&object)
+        ))
+    }
+
+    /// The candidate that the chain reports as a package object.
+    async fn package_among(
+        &self,
+        candidates: &[String],
+        created: &[CreatedObject],
+    ) -> eyre::Result<String> {
+        let deadline =
+            std::time::Instant::now() + std::time::Duration::from_secs(30);
+        loop {
+            for id in candidates {
+                let served = self.read_object(id).await?;
+                if matches!(served.as_ref(), Some(object) if is_package(object))
+                {
+                    return Ok(id.clone());
+                }
+            }
+            eyre::ensure!(
+                std::time::Instant::now() < deadline,
+                "publish created no readable package among {candidates:?}; created: {created:?}"
+            );
+            tokio::time::sleep(std::time::Duration::from_millis(1000)).await;
+        }
+    }
+
+    /// Wait until the chain serves the freshly published package.
+    ///
+    /// A transaction that depends on a package published a moment earlier
+    /// fails its input check until the chain serves that package.
+    async fn wait_for_package(&self, id: &str) -> eyre::Result<()> {
+        let deadline =
+            std::time::Instant::now() + std::time::Duration::from_secs(60);
+        loop {
+            let served = self.read_object(id).await?;
+            if matches!(served.as_ref(), Some(object) if is_package(object)) {
+                return Ok(());
+            }
+            eyre::ensure!(
+                std::time::Instant::now() < deadline,
+                "published package {id} is not served by the chain yet"
+            );
+            tokio::time::sleep(std::time::Duration::from_millis(1000)).await;
+        }
+    }
+
     /// Publish compiled Move modules (bytecode) as a package from the
     /// given role's key. Signing uses the in-harness key through the
     /// official sui-crypto signer. Returns the package id plus every
@@ -502,13 +681,13 @@ impl SuiLocalnet {
         dependencies: Vec<Address>,
     ) -> eyre::Result<PublishOutcome> {
         use sui_rpc::proto::sui::rpc::v2::changed_object::IdOperation;
-        use sui_rpc::proto::sui::rpc::v2::owner::OwnerKind;
         use sui_rpc::proto::sui::rpc::v2::{
             ExecuteTransactionRequest, Transaction as ProtoTransaction,
         };
         use sui_transaction_builder::TransactionBuilder;
 
         let mut client = self.client();
+        ensure_dependencies_cover(&modules, &dependencies)?;
         let mut builder = TransactionBuilder::new();
         let cap = builder.publish(modules, dependencies);
         // the publish result (UpgradeCap) must be consumed: transfer it
@@ -587,15 +766,18 @@ impl SuiLocalnet {
                 })
             })
             .collect();
-        let package = created
-            .iter()
-            .find(|object| object.owner_kind != OwnerKind::Address as i32)
-            .map(|object| object.id.clone())
-            .ok_or_else(|| {
-                eyre::eyre!(
+        let package = match package_candidates(&created) {
+            PackageChoice::Known(id) => id,
+            PackageChoice::Candidates(candidates) => {
+                self.package_among(&candidates, &created).await?
+            }
+            PackageChoice::Missing => {
+                return Err(eyre::eyre!(
                     "publish created no package object; created: {created:?}"
-                )
-            })?;
+                ));
+            }
+        };
+        self.wait_for_package(&package).await?;
         Ok(PublishOutcome { package, created })
     }
 
@@ -609,10 +791,11 @@ impl SuiLocalnet {
         &self.dir
     }
 
-    /// The per-run genesis template path (removed with the network).
-    fn template_path() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../.tmp/sui-genesis-template.ini")
+    /// The per-run genesis template path (removed with the network). It sits
+    /// next to the run's scratch directory, outside it, so `genesis -f`
+    /// never wipes it.
+    fn template_path(scratch: &Path) -> PathBuf {
+        scratch.with_extension("ini")
     }
 
     /// Stop the network (confirmed) and remove the scratch directory
@@ -622,12 +805,51 @@ impl SuiLocalnet {
             return Ok(());
         }
         self.torn_down = true;
-        stop_child(&mut self.child, "localnet teardown")?;
+        let mut child = self
+            .child
+            .take()
+            .ok_or_else(|| eyre::eyre!("localnet has no child process"))?;
+        stop_child(&mut child, "localnet teardown")?;
         // the OS needs a moment to release the port; callers assert it
         tokio::time::sleep(Duration::from_secs(2)).await;
         std::fs::remove_dir_all(&self.dir)?;
-        let _ = std::fs::remove_file(Self::template_path());
+        let _ = std::fs::remove_file(Self::template_path(&self.dir));
         Ok(())
+    }
+
+    /// Construct a test-only attached localnet (no child process).
+    #[cfg(test)]
+    fn attached_for_test(dir: PathBuf) -> Self {
+        Self {
+            child: None,
+            dir,
+            client: sui_rpc::Client::new(LOCALNET_RPC_URL)
+                .expect("test client construction"),
+            torn_down: false,
+        }
+    }
+
+    /// Connect to an externally managed local Sui network (started by
+    /// `devenv up` or `sui start`) without owning its lifecycle.
+    /// Teardown and Drop on an attached handle never stop the network
+    /// or remove its files.
+    pub async fn attach(url: &str) -> eyre::Result<Self> {
+        let client = sui_rpc::Client::new(url).map_err(|e| {
+            eyre::eyre!(
+                "cannot reach Sui localnet at {url} \
+             (start it with devenv up or sui start): {e}"
+            )
+        })?;
+        let mut ledger = client.clone().ledger_client();
+        let health = ledger
+            .get_checkpoint(
+                sui_rpc::proto::sui::rpc::v2::GetCheckpointRequest::const_default(),
+            )
+            .await
+            .map_err(|e| eyre::eyre!("Sui localnet at {url} is not healthy \
+             (start it with devenv up or sui start): {e}"))?;
+        let _ = health;
+        Ok(Self { child: None, dir: sui_state_dir(), client, torn_down: false })
     }
 }
 
@@ -635,12 +857,14 @@ impl Drop for SuiLocalnet {
     fn drop(&mut self) {
         if !self.torn_down {
             self.torn_down = true;
-            // best-effort sync mirror of teardown; errors preserve scratch
-            if stop_child(&mut self.child, "localnet drop").is_ok()
+            // best-effort sync mirror of teardown for owned localnets;
+            // attached localnets have nothing to stop or remove.
+            if let Some(child) = self.child.as_mut()
+                && stop_child(child, "localnet drop").is_ok()
                 && self.dir.exists()
             {
                 let _ = std::fs::remove_dir_all(&self.dir);
-                let _ = std::fs::remove_file(Self::template_path());
+                let _ = std::fs::remove_file(Self::template_path(&self.dir));
             }
         }
     }
@@ -650,6 +874,7 @@ impl Drop for SuiLocalnet {
 // modules use the same shape as the other chains.
 pub use crate::level::{Exploit, Level};
 
+pub mod deploy;
 pub mod lets_ctf;
 pub mod mysten_ctf;
 
@@ -682,8 +907,125 @@ pub struct SmokeTarget {
 
 impl SuiBoard {
     pub fn from_file() -> eyre::Result<Self> {
-        let ctfs = crate::CTFs::from_file()?;
-        Ok(ctfs.sui)
+        Self::decode(
+            &std::fs::read_to_string("ctfs.json")
+                .or_else(|_| std::fs::read_to_string("../ctfs.json"))?,
+        )
+    }
+
+    /// Decode the `sui` section of a `ctfs.json` text; a board without one
+    /// is the empty board.
+    pub fn decode(text: &str) -> eyre::Result<Self> {
+        let mut sections: serde_json::Map<String, serde_json::Value> =
+            serde_json::from_str(text)?;
+        match sections.remove("sui") {
+            Some(sui) => Ok(serde_json::from_value(sui)?),
+            None => Ok(Self::default()),
+        }
+    }
+
+    /// Persist through the shared `ctfs.json` board, preserving every
+    /// unrelated section (a load failure is an error, never a silent
+    /// overwrite of other chains' state).
+    pub fn save(&self, path: &Path) -> eyre::Result<()> {
+        crate::save_board_section(path, "sui", serde_json::to_value(self)?)
+    }
+}
+
+// ------------------------------------------------------------------
+// Persistent localnet: one-time genesis with a persisted offender
+// identity, attach-mode access for deploy and the runner.
+// ------------------------------------------------------------------
+
+/// Persistent offender identity file (workspace-root anchored).
+fn offender_path() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../.sui/offender.json")
+}
+
+/// Persistent Sui chain state directory (workspace-root anchored).
+pub(crate) fn sui_state_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../.sui/sui-localnet")
+}
+
+/// The persistent offender identity: an ed25519 seed (hex) and its
+/// derived address, created once and never replaced.
+#[derive(serde::Serialize, serde::Deserialize)]
+pub struct SuiOffender {
+    /// ed25519 seed bytes, hex-encoded.
+    pub seed: String,
+    /// blake2b-derived Sui address for the seed.
+    pub address: String,
+}
+
+impl SuiOffender {
+    /// Load the persisted identity, creating the file on first use. An
+    /// existing file always wins over regeneration; a malformed file
+    /// is an error, never a silent replacement.
+    pub fn load_or_create(path: &Path) -> eyre::Result<Self> {
+        if path.exists() {
+            let text = std::fs::read_to_string(path)?;
+            return serde_json::from_str(&text)
+                .wrap_err_with(|| format!("cannot parse {}", path.display()));
+        }
+        let mut seed = [0u8; 32];
+        rand::RngCore::fill_bytes(&mut OsRng, &mut seed);
+        let address = derive_address(&SigningKey::from(seed))?;
+        let offender =
+            Self { seed: hex::encode(seed), address: address.to_string() };
+        if let Some(parent) =
+            path.parent().filter(|parent| !parent.as_os_str().is_empty())
+        {
+            std::fs::create_dir_all(parent)?;
+        }
+        let mut options = OpenOptions::new();
+        options.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            options.mode(0o600);
+        }
+        let mut file = match options.open(path) {
+            Ok(file) => file,
+            // The file appeared meanwhile: the persisted identity wins.
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {
+                let text = std::fs::read_to_string(path)?;
+                return serde_json::from_str(&text).wrap_err_with(|| {
+                    format!("cannot parse {}", path.display())
+                });
+            }
+            Err(error) => {
+                return Err(error).wrap_err_with(|| {
+                    format!("cannot create {}", path.display())
+                });
+            }
+        };
+        file.write_all(&serde_json::to_vec(&offender)?)?;
+        file.sync_all()?;
+        Ok(offender)
+    }
+
+    /// Load the production offender identity.
+    pub fn load_default() -> eyre::Result<Self> {
+        Self::load_or_create(&offender_path())
+    }
+
+    /// The offender as a full signing actor against an attached
+    /// localnet. The derived address must match the persisted one —
+    /// a mismatch is a typed error, never a silent identity change.
+    pub fn to_actor(&self, localnet: &SuiLocalnet) -> eyre::Result<SuiActor> {
+        let seed: [u8; 32] = hex::decode(&self.seed)?
+            .try_into()
+            .map_err(|_| eyre::eyre!("offender seed is not 32 bytes"))?;
+        let signing_key = SigningKey::from(seed);
+        let address = derive_address(&signing_key)?;
+        let persisted = self.address.parse::<Address>()?;
+        eyre::ensure!(
+            address == persisted,
+            "offender identity file is inconsistent: derived {address} \
+             but stored {}",
+            self.address
+        );
+        Ok(SuiActor { address, signing_key, seed, client: localnet.client() })
     }
 }
 
@@ -753,5 +1095,260 @@ mod tests {
         let err = inject_accounts(&malformed, &[]).expect_err("must fail");
         assert_eq!(err, GenesisTemplateError::DuplicateAccountsHeaders(2));
         assert!(err.to_string().contains("2 accounts: headers"));
+    }
+
+    // -- persistent offender identity contracts -------------------------
+
+    /// An exclusively-owned scratch directory (create_dir fails if the
+    /// name is taken, so nothing inside is ever pre-existing).
+    fn scratch_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir()
+            .join(format!("dex-offender-sui-{name}-{}", std::process::id()));
+        std::fs::create_dir(&dir).expect("exclusive scratch dir");
+        dir
+    }
+
+    #[test]
+    fn offender_identity_is_created_once_and_never_replaced() {
+        let dir = scratch_dir("create-once");
+        let path = dir.join("offender.json");
+        let first = SuiOffender::load_or_create(&path).expect("first create");
+        let second = SuiOffender::load_or_create(&path).expect("second load");
+        assert_eq!(first.seed, second.seed, "identity must persist");
+        assert_eq!(first.address, second.address, "address must persist");
+        assert!(path.exists(), "identity file written");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn corrupt_offender_identity_is_rejected_not_regenerated() {
+        let dir = scratch_dir("corrupt");
+        let path = dir.join("offender.json");
+        std::fs::write(&path, "not json").unwrap();
+        let outcome = SuiOffender::load_or_create(&path);
+        assert!(outcome.is_err(), "corrupt identity must fail loudly");
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            "not json",
+            "corrupt file must be preserved, not overwritten"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    // -- persistent board save contract --------------------------------
+
+    #[test]
+    fn board_save_preserves_unrelated_sections() {
+        let dir = scratch_dir("board-save");
+        let path = dir.join("ctfs.json");
+        std::fs::write(&path, r#"{"ethereum": {"levels": {"some": "entry"}}}"#)
+            .unwrap();
+        SuiBoard::default().save(&path).expect("save");
+        let saved: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(&path).unwrap())
+                .unwrap();
+        assert_eq!(
+            saved["ethereum"]["levels"]["some"], "entry",
+            "unrelated chain sections must survive a Sui board save"
+        );
+        assert!(saved.get("sui").is_some(), "the Sui section must be written");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn sui_only_board_can_be_loaded() -> eyre::Result<()> {
+        let dir = scratch_dir("sui-only-board");
+        let path = dir.join("ctfs.json");
+        let board = SuiBoard {
+            smoke: Some(SmokeTarget {
+                package: Address::from_static(
+                    "0x0000000000000000000000000000000000000000000000000000000000000001",
+                ),
+            }),
+            ..Default::default()
+        };
+        let outcome = (|| {
+            board.save(&path)?;
+            SuiBoard::decode(&std::fs::read_to_string(&path)?)
+        })();
+        std::fs::remove_dir_all(&dir)?;
+
+        assert_eq!(outcome?, board);
+        Ok(())
+    }
+
+    #[test]
+    fn package_candidates_are_the_created_objects_without_an_owner() {
+        use sui_rpc::proto::sui::rpc::v2::owner::OwnerKind;
+        let object = |id: &str, kind: OwnerKind| CreatedObject {
+            id: id.into(),
+            owner_kind: kind as i32,
+        };
+        // Observed on a live publish: shared init state, the package with
+        // no owner kind, and the address-owned UpgradeCap.
+        let created = [
+            object("shared", OwnerKind::Shared),
+            object("package", OwnerKind::Unknown),
+            object("cap", OwnerKind::Address),
+        ];
+        assert_eq!(
+            package_candidates(&created),
+            PackageChoice::Known("package".into())
+        );
+        assert_eq!(package_candidates(&created[..1]), PackageChoice::Missing);
+
+        // Observed on a live sabotage_arena publish: two created objects
+        // carry no owner, so ownership alone cannot name the package.
+        let ambiguous = [
+            object("package", OwnerKind::Unknown),
+            object("cap", OwnerKind::Address),
+            object("frozen", OwnerKind::Unknown),
+        ];
+        assert_eq!(
+            package_candidates(&ambiguous),
+            PackageChoice::Candidates(vec!["package".into(), "frozen".into()])
+        );
+    }
+
+    #[test]
+    fn linked_addresses_cover_every_package_but_the_module_itself()
+    -> eyre::Result<()> {
+        use crate::sui::mysten_ctf::lootboxes::USDC_MODULE;
+
+        let linked = linked_addresses(USDC_MODULE)?;
+        let std = Address::from_static(
+            "0x0000000000000000000000000000000000000000000000000000000000000001",
+        );
+        let sui = Address::from_static(
+            "0x0000000000000000000000000000000000000000000000000000000000000002",
+        );
+        assert!(
+            linked.contains(&std) && linked.contains(&sui),
+            "framework links are reported: {linked:?}"
+        );
+        assert!(
+            !linked.contains(&original_self_address(USDC_MODULE)?),
+            "the module's own address is not a link: {linked:?}"
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn publish_rejects_a_module_dependency_that_is_not_listed()
+    -> eyre::Result<()> {
+        use crate::sui::mysten_ctf::lootboxes::USDC_MODULE;
+
+        let missing = ensure_dependencies_cover(&[USDC_MODULE.to_vec()], &[])
+            .expect_err("no dependencies listed");
+        assert!(
+            missing.to_string().contains("missing from the dependencies"),
+            "unexpected error: {missing}"
+        );
+
+        let listed = linked_addresses(USDC_MODULE)?;
+        eyre::ensure!(!listed.is_empty(), "the USDC module links to packages");
+        ensure_dependencies_cover(&[USDC_MODULE.to_vec()], &listed)
+    }
+
+    #[test]
+    fn each_run_gets_its_own_scratch_path() -> eyre::Result<()> {
+        let first = scratch_path()?;
+        let second = scratch_path()?;
+        assert_ne!(
+            first, second,
+            "an interrupted run's leftover must not block the next run"
+        );
+        let parent =
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("..").join(".tmp");
+        assert_eq!(first.parent(), Some(parent.as_path()));
+        assert_eq!(
+            SuiLocalnet::template_path(&first),
+            first.with_extension("ini"),
+            "the genesis template must belong to the same run"
+        );
+        assert_ne!(
+            SuiLocalnet::template_path(&first),
+            SuiLocalnet::template_path(&second)
+        );
+        Ok(())
+    }
+
+    // -- attached localnet lifecycle -----------------------------------
+
+    #[tokio::test]
+    async fn attached_localnet_drop_preserves_files() {
+        let dir = scratch_dir("attach-drop");
+        let sentinel = dir.join("network.yaml");
+        std::fs::write(&sentinel, "sentinel").unwrap();
+
+        let localnet = SuiLocalnet::attached_for_test(dir.clone());
+        drop(localnet);
+
+        assert!(
+            sentinel.exists(),
+            "attached localnet drop must not remove files"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn attach_to_unreachable_localnet_is_an_actionable_error() {
+        // Port 0 is never bound; attach must fail with the endpoint
+        // and a startup hint in the error.
+        let outcome = SuiLocalnet::attach("http://127.0.0.1:0").await;
+        let Err(error) = outcome else {
+            panic!("attach to a dead endpoint must fail");
+        };
+        assert!(
+            error.to_string().contains("http://127.0.0.1:0"),
+            "error must name the unreachable endpoint: {error}"
+        );
+        assert!(
+            error.to_string().contains("start"),
+            "error must say how to start the chain: {error}"
+        );
+    }
+
+    // -- offender-to-actor contracts ---------------------------------
+
+    fn offender_with_known_seed() -> (SuiOffender, [u8; 32]) {
+        let seed = [42u8; 32];
+        let address = derive_address(&SigningKey::from(seed)).unwrap();
+        (
+            SuiOffender {
+                seed: hex::encode(seed),
+                address: address.to_string(),
+            },
+            seed,
+        )
+    }
+
+    #[tokio::test]
+    async fn to_actor_returns_a_signing_actor_with_the_stored_identity() {
+        let (offender, seed) = offender_with_known_seed();
+        let localnet = SuiLocalnet::attached_for_test(scratch_dir("to-actor"));
+        let actor = offender
+            .to_actor(&localnet)
+            .expect("valid identity converts to an actor");
+        let expected = derive_address(&SigningKey::from(seed)).unwrap();
+        assert_eq!(actor.address, expected, "actor carries the identity");
+        assert_eq!(actor.seed, seed, "actor carries the signing seed");
+        let _ = std::fs::remove_dir_all(localnet.scratch_dir());
+    }
+
+    #[tokio::test]
+    async fn to_actor_rejects_a_mismatched_stored_address() {
+        let (mut offender, _) = offender_with_known_seed();
+        // Store a valid but wrong address.
+        let wrong = derive_address(&SigningKey::from([99u8; 32])).unwrap();
+        offender.address = wrong.to_string();
+        let localnet =
+            SuiLocalnet::attached_for_test(scratch_dir("to-actor-mismatch"));
+        let outcome = offender.to_actor(&localnet);
+        assert!(
+            outcome.is_err(),
+            "a seed/address mismatch must be a typed error"
+        );
+        let _ = std::fs::remove_dir_all(localnet.scratch_dir());
     }
 }

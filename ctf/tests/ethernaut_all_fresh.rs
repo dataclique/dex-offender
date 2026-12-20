@@ -19,11 +19,15 @@ impl OwnedAnvil {
         let reservation = TcpListener::bind(("127.0.0.1", 0))?;
         let port = reservation.local_addr()?.port();
         drop(reservation);
-        let child = Command::new("anvil")
-            .args(["--port", &port.to_string(), "--quiet"])
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()?;
+        // `ANVIL_HARDFORK` pins the chain's rules, e.g. `paris` to check which
+        // levels depend on a later hardfork. Unset, Anvil uses its default.
+        let mut command = Command::new("anvil");
+        command.args(["--port", &port.to_string(), "--quiet"]);
+        if let Ok(hardfork) = std::env::var("ANVIL_HARDFORK") {
+            command.args(["--hardfork", &hardfork]);
+        }
+        let child =
+            command.stdout(Stdio::null()).stderr(Stdio::null()).spawn()?;
         Ok(Self { child, port })
     }
 

@@ -30,7 +30,8 @@ sol!(
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Target {
-    pub address: Address,
+    /// The `BetHouse` game contract — the level entry.
+    pub bet_house: Address,
 }
 
 #[async_trait]
@@ -41,8 +42,7 @@ impl Level for Target {
 
     fn from_file() -> eyre::Result<Self> {
         let ctfs = crate::CTFs::from_file()?;
-        let address = ctfs.ethereum.ethernaut.level34.address;
-        Ok(Target { address })
+        Ok(ctfs.ethereum.ethernaut.level34)
     }
 
     async fn set_up(roles: &Roles) -> eyre::Result<Self> {
@@ -91,12 +91,12 @@ impl Level for Target {
             .await?;
 
         println!("Deployed the BetHouse at {}", contract.address());
-        Ok(Target { address: *contract.address() })
+        Ok(Target { bet_house: *contract.address() })
     }
 
     async fn check(&self, roles: &Roles) -> eyre::Result<bool> {
         let provider = roles.provider();
-        let contract = BetHouse::new(self.address, provider.clone());
+        let contract = BetHouse::new(self.bet_house, provider.clone());
 
         let is_bettor =
             contract.isBettor(roles.offender.address()).call().await?;

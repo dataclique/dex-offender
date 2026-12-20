@@ -1,19 +1,22 @@
 //! Practice runner — the good part of the loop.
 //!
 //! `cargo watch -x run` (or the `watch-levels` shell script) reruns this on
-//! every save. Flip `TRACK` below to switch between the Ethereum and
-//! Solana tracks. Levels play in a fixed order — Ethernaut 1–40, then
+//! every save; pass `--track <ethereum|solana|sui>` to select the track —
+//! there is no default. Levels play in a fixed order — Ethernaut 1–40, then
 //! Paradigm 2023, then Damn Vulnerable DeFi (strictly harder) on Ethereum;
-//! Ackee Bootcamp 1 on Solana (later Solana levels are disabled) — and the run stops
-//! at the first level that is not solved: earlier levels are re-checked, a
-//! level you just solved gets the CONGRATULATIONS banner, and nothing after
-//! your current level is touched. Connects to your practice Anvil at
-//! `http://127.0.0.1:8545` (override with `ATTACK_RPC_URL`) on Ethereum;
-//! Solana connects to the persistent local Surfpool RPC endpoint.
+//! Ackee 1–5 on Solana; lets-ctf and mysten-ctf in board order on Sui — and
+//! the run stops at the first level that is not solved: earlier levels are
+//! re-checked, a level you just solved gets the CONGRATULATIONS banner, and
+//! nothing after your current level is touched. Connects to your practice
+//! Anvil at `http://127.0.0.1:8545` (override with `ATTACK_RPC_URL`) on
+//! Ethereum; Solana connects to the persistent local Surfpool RPC endpoint;
+//! Sui to the persistent localnet at `http://127.0.0.1:9000` (override with
+//! `SUI_RPC_URL`; needs `--features sui`).
 
 use alloy::providers::Provider;
 use attack::ethereum::{damn_vulnerable_defi as dvd, ethernaut, paradigm_2023};
 use attack::hints;
+use clap::Parser;
 use ctf::{Exploit, Level, Roles};
 
 const RESET: &str = "\x1b[0m";
@@ -29,6 +32,10 @@ enum Outcome {
     AlreadySolved,
     NewlySolved,
     Unsolved,
+    /// An answer is on file and the level's verifier rejects it.
+    Rejected,
+    /// The answer is accepted; the chain state is not there yet.
+    Objective,
     Uncheckable(String),
     Failed(String),
 }
@@ -60,8 +67,11 @@ async fn attempt<E: Exploit>(
 }
 
 /// First line only: full RPC error chains are noise in the status list.
-fn first_line(message: &str) -> &str {
-    message.lines().next().unwrap_or("unknown error")
+/// The text printed for a failed level: the whole error, never only its
+/// first line, because the program's logs follow it.
+fn failure_text(message: &str) -> String {
+    let text = message.trim_end_matches(['\r', '\n']);
+    if text.is_empty() { "unknown error".to_owned() } else { text.to_owned() }
 }
 
 /// The chain must actually contain the contracts the saved board points
@@ -74,13 +84,27 @@ async fn verify_board_matches_chain(roles: &Roles) -> eyre::Result<()> {
     eyre::ensure!(
         !code.is_empty(),
         "your chain has no contract at the board's level-01 address ({probe})\n\
-         The running Anvil does not match ctfs.json. Restart it from the\n\
-         matching state (mind your working directory):\n\
-         anvil --state state.json --code-size-limit 50000\n\
-         (redeploy first with: cargo run -p ctf --bin deploy_levels)"
+         The running Anvil does not match ctfs.json. Restart `devenv up`,\n\
+         which starts a fresh Anvil and deploys the levels onto it\n\
+         (or redeploy by hand with: cargo run -p ctf --bin deploy_levels -- ethereum)"
     );
+
+    // Every pass replays the solved levels, and some of them spend ETH.
+    // The well-known dev accounts are refilled so a level that was
+    // affordable stays affordable.
+    let topped_up =
+        roles.top_up_dev_balances(ctf::to_ether(DEV_BALANCE_FLOOR_ETH)).await?;
+    if !topped_up.is_empty() {
+        println!(
+            "Refilled {} well-known account(s) up to {DEV_BALANCE_FLOOR_ETH} ETH",
+            topped_up.len()
+        );
+    }
     Ok(())
 }
+
+/// Balance each well-known Anvil account is held at while practicing.
+const DEV_BALANCE_FLOOR_ETH: u64 = 1_000;
 
 /// Upstream "completion" notes shown right after a level is newly solved
 /// (owner-approved: not a spoiler once the level is completed). Only
@@ -331,8 +355,88 @@ fn learnings_for(name: &str) -> Option<&'static str> {
         .filter(|text| !text.is_empty())
 }
 
+/// What the Solana and Sui runners print for a level's outcome: the lines, whether
+/// the level counts as solved, and whether the run continues.
+fn track_status(
+    outcome: &Outcome,
+    label: &str,
+    hint: Option<&str>,
+    solved: usize,
+    total: usize,
+) -> (Vec<String>, bool, bool) {
+    let stop = |status: String| {
+        (
+            vec![
+                status,
+                format!("\n{BOLD}Next up:{RESET} {label}"),
+                format!("{BOLD}Progress: {solved}/{total} solved{RESET}"),
+            ],
+            false,
+            false,
+        )
+    };
+    match outcome {
+        Outcome::AlreadySolved => (
+            vec![format!("{DIM}✓ {label} - already solved{RESET}")],
+            true,
+            true,
+        ),
+        Outcome::NewlySolved => (
+            vec![
+                congratulations_text(label),
+                format!("{GREEN}✓ {label} - solved just now{RESET}"),
+            ],
+            true,
+            true,
+        ),
+        Outcome::Unsolved => {
+            let (mut lines, counted, go_on) =
+                stop(format!("{YELLOW}✗ {label} - not solved yet{RESET}"));
+            if let Some(hint) = hint {
+                lines.insert(1, format!("{DIM}{hint}{RESET}"));
+            }
+            (lines, counted, go_on)
+        }
+        Outcome::Rejected => stop(format!(
+            "{YELLOW}✗ {label} - the submitted answer was rejected{RESET}"
+        )),
+        Outcome::Objective => stop(format!(
+            "{YELLOW}✗ {label} - answer accepted; the on-chain objective is not met yet{RESET}"
+        )),
+        Outcome::Uncheckable(reason) => (
+            vec![
+                format!(
+                    "{RED}! {label} - cannot check: {}{RESET}",
+                    failure_text(reason)
+                ),
+                format!("{YELLOW}Blocked at: {label}{RESET}"),
+                format!("{BOLD}Progress: {solved}/{total} solved{RESET}"),
+            ],
+            false,
+            false,
+        ),
+        Outcome::Failed(reason) => (
+            vec![
+                format!(
+                    "{RED}! {label} - attack failed: {}{RESET}",
+                    failure_text(reason)
+                ),
+                format!("\n{BOLD}Next up:{RESET} {label}"),
+                format!("{BOLD}Progress: {solved}/{total} solved{RESET}"),
+            ],
+            false,
+            false,
+        ),
+    }
+}
+
 fn congratulations(name: &str) {
-    println!(
+    println!("{}", congratulations_text(name));
+}
+
+/// The banner shown right after a level is newly solved.
+fn congratulations_text(name: &str) -> String {
+    format!(
         "
 {GREEN}{BOLD}-------------------------------------
 //////     CONGRATULATIONS     //////
@@ -345,7 +449,7 @@ youpassedthelevelyoupassedthelevelyou
 passedthelevelyoupassedthelevelyoupas
 sedthelevelyoupassedthelevelyoupassed
 -------------------------------------{RESET}"
-    );
+    )
 }
 
 /// Play one level in order. Returns false when the run stops here.
@@ -379,10 +483,26 @@ async fn play_level<E: Exploit>(
             println!("{BOLD}Progress: {solved}/{TOTAL} solved{RESET}");
             false
         }
+        Outcome::Rejected => {
+            println!(
+                "{YELLOW}✗ {label} — the submitted answer was rejected{RESET}"
+            );
+            println!("\n{BOLD}Next up:{RESET} {label}");
+            println!("{BOLD}Progress: {solved}/{TOTAL} solved{RESET}");
+            false
+        }
+        Outcome::Objective => {
+            println!(
+                "{YELLOW}✗ {label} — answer accepted; the on-chain objective is not met yet{RESET}"
+            );
+            println!("\n{BOLD}Next up:{RESET} {label}");
+            println!("{BOLD}Progress: {solved}/{TOTAL} solved{RESET}");
+            false
+        }
         Outcome::Uncheckable(reason) => {
             println!(
                 "{RED}! {label} — cannot check: {}{RESET}",
-                first_line(&reason)
+                failure_text(&reason)
             );
             println!("{YELLOW}Blocked at: {label}{RESET}");
             println!("{BOLD}Progress: {solved}/{TOTAL} solved{RESET}");
@@ -391,7 +511,7 @@ async fn play_level<E: Exploit>(
         Outcome::Failed(reason) => {
             println!(
                 "{RED}! {label} — attack failed: {}{RESET}",
-                first_line(&reason)
+                failure_text(&reason)
             );
             println!("{YELLOW}Next up: {label}{RESET}");
             println!("{BOLD}Progress: {solved}/{TOTAL} solved{RESET}");
@@ -400,47 +520,326 @@ async fn play_level<E: Exploit>(
     }
 }
 
-/// Which wargame track the runner plays. Flip this const to switch
-/// tracks — everything else (watch-levels, banners, progression gate)
-/// works the same on both.
-#[allow(dead_code)]
+/// Which wargame track the runner plays. Selected with the `--track`
+/// argument; every invocation states its track explicitly.
+#[derive(Clone, Copy, clap::ValueEnum)]
 enum Track {
     Ethereum,
     Solana,
+    /// The Sui levels on the persistent localnet.
+    #[cfg(feature = "sui")]
+    Sui,
 }
 
-const TRACK: Track = Track::Solana;
+#[derive(clap::Parser)]
+#[command(about = "DEX Offender practice runner")]
+struct Args {
+    /// Track to run.
+    #[arg(long, value_enum)]
+    track: Track,
+}
 
 #[tokio::main]
 async fn main() -> eyre::Result<()> {
-    match TRACK {
+    match Args::parse().track {
         Track::Ethereum => ethereum_track().await,
         Track::Solana => solana_track().await,
+        #[cfg(feature = "sui")]
+        Track::Sui => sui_track().await,
     }
 }
 
-/// Only Ancient Vault is enabled while the persistent Solana setup is verified.
+/// Ackee Bootcamp levels 1–5 on the persistent Surfpool chain, played
+/// in order with the same outcome semantics as the Ethereum track.
 async fn solana_track() -> eyre::Result<()> {
-    use attack::solana::ackee::hack1_ancient_vault;
-    use ctf::solana::{SolActor, bootcamp::level_1, rpc};
+    use attack::solana::ackee::{
+        hack1_ancient_vault, hack2_monster_battle, hack3_hidden_faction,
+        hack4_vesting, hack5_guardian_escrow,
+    };
+    use ctf::solana::ackee::{
+        self, AnswerLevel as _, Check, Pending, level_1, level_2, level_3,
+        level_4, level_5,
+    };
+    use ctf::solana::{SolActor, rpc};
+    use eyre::WrapErr as _;
 
     let offender = SolActor::from_file(&rpc::rpc_url()?, rpc::keypair_path())?;
-    let target = level_1::Target::from_rpc(offender.rpc_client()).await?;
-    let label = "Ackee Bootcamp 1 — Ancient Vault";
-    if target.check_rpc(offender.rpc_client()).await? {
-        println!("{GREEN}✓ {label} — already solved{RESET}");
-        return Ok(());
+    let actors = ackee::AckeeActors::load_or_create(&rpc::ackee_actors_path())
+        .wrap_err_with(|| {
+            "cannot load Ackee setup identities; \
+             run cargo run -p ctf --bin deploy_levels -- solana"
+        })?;
+    let rpc = offender.rpc_client();
+    let hacker = offender.keypair.as_ref();
+    let mut solved = 0usize;
+
+    let answer_hint =
+        Some("In this level's attack(), call submit_answer!(secret)?;");
+
+    macro_rules! play {
+        ($label:literal, $load:expr, $check:expr, $attack:expr, $hint:expr) => {{
+            let label: &str = $label;
+            let hint: Option<&str> = $hint;
+            let outcome = match $load.await {
+                Err(error) => Outcome::Uncheckable(format!("{error:#}")),
+                Ok(target) => {
+                    let check = &$check;
+                    let attack = $attack;
+                    match check(target.clone()).await {
+                        Err(error) => {
+                            Outcome::Uncheckable(format!("{error:#}"))
+                        }
+                        Ok(Check::Complete) => Outcome::AlreadySolved,
+                        Ok(_) => match attack(&target, &offender).await {
+                            Err(error) => Outcome::Failed(format!("{error:#}")),
+                            Ok(()) => match check(target.clone()).await {
+                                Err(error) => {
+                                    Outcome::Uncheckable(format!("{error:#}"))
+                                }
+                                Ok(Check::Complete) => Outcome::NewlySolved,
+                                Ok(Check::Pending(Pending::Rejected)) => {
+                                    Outcome::Rejected
+                                }
+                                Ok(Check::Pending(Pending::Objective)) => {
+                                    Outcome::Objective
+                                }
+                                Ok(Check::Pending(Pending::NoSubmission)) => {
+                                    Outcome::Unsolved
+                                }
+                            },
+                        },
+                    }
+                }
+            };
+            let (lines, counted, go_on) =
+                track_status(&outcome, label, hint, solved, 5);
+            for line in &lines {
+                println!("{line}");
+            }
+            if counted {
+                solved += 1;
+            }
+            if !go_on {
+                return Ok(());
+            }
+        }};
     }
 
-    hack1_ancient_vault::attack(&target, &offender).await?;
-    if target.check_rpc(offender.rpc_client()).await? {
-        congratulations(label);
-        println!("{GREEN}✓ {label} — solved just now{RESET}");
-    } else {
-        println!("{YELLOW}✗ {label} — not solved yet{RESET}");
-        println!("\n{BOLD}Next up:{RESET} {label}");
-        println!("{DIM}Progress: 0/1 enabled levels solved{RESET}");
+    // A wrong access_vault attempt creates the vault and blocks every later
+    // one. The level completes on the two secrets alone, so this only warns
+    // while the level is still open: the intended route is closed until the
+    // vault is cleared.
+    let level_one_complete = |target: &level_1::Target| {
+        level_1::Target::typed_player_answer().ok().flatten().is_some_and(
+            |answer| target.check_answer(Some(&answer)) == Check::Complete,
+        )
+    };
+    if let Ok(target) = level_1::Target::from_rpc(rpc).await
+        && target.check_rpc(rpc).await.unwrap_or(false)
+        && !level_one_complete(&target)
+    {
+        println!(
+            "{YELLOW}Ancient Vault already holds an earlier attempt, so access_vault cannot run again. To try it again, clear the vault with:\n  cargo run -p ctf --bin deploy_levels -- solana-reset{RESET}"
+        );
     }
+
+    play!(
+        "Ackee 1 — Ancient Vault",
+        async { level_1::Target::from_rpc(rpc).await },
+        |target: level_1::Target| async move {
+            let answer = level_1::Target::typed_player_answer()?;
+            Ok::<_, eyre::Report>(target.check_answer(answer.as_ref()))
+        },
+        hack1_ancient_vault::attack,
+        Some(
+            "In this level's attack(), call submit_answer!([first, second])?;"
+        )
+    );
+
+    play!(
+        "Ackee 2 — Monster Battle",
+        async { level_2::Target::from_rpc(rpc, &actors.level_2).await },
+        |target: level_2::Target| async move {
+            let answer = level_2::Target::typed_player_answer()?;
+            target.check_answer(rpc, answer.as_deref()).await
+        },
+        hack2_monster_battle::attack,
+        answer_hint
+    );
+
+    play!(
+        "Ackee 3 — Hidden Faction",
+        async { level_3::Target::from_rpc(rpc, &actors.level_3).await },
+        |target: level_3::Target| async move {
+            eyre::Result::<Check>::Ok(
+                match level_3::Target::typed_player_answer()? {
+                    None => Check::Pending(Pending::NoSubmission),
+                    Some(secret) => {
+                        if target.check_rpc(rpc, hacker, Some(&secret)).await? {
+                            Check::Complete
+                        } else {
+                            Check::Pending(Pending::Rejected)
+                        }
+                    }
+                },
+            )
+        },
+        hack3_hidden_faction::attack,
+        answer_hint
+    );
+
+    play!(
+        "Ackee 4 — Vesting",
+        async { level_4::Target::from_rpc(rpc, &actors.level_4).await },
+        |target: level_4::Target| async move {
+            eyre::Result::<Check>::Ok(
+                match level_4::Target::typed_player_answer()? {
+                    None => Check::Pending(Pending::NoSubmission),
+                    Some(secret) => {
+                        if target.check_rpc(rpc, hacker, Some(&secret)).await? {
+                            Check::Complete
+                        } else {
+                            Check::Pending(Pending::Rejected)
+                        }
+                    }
+                },
+            )
+        },
+        hack4_vesting::attack,
+        answer_hint
+    );
+
+    play!(
+        "Ackee 5 — Guardian Escrow",
+        async {
+            level_5::Target::from_rpc(rpc, &actors.level_5, &offender.pubkey())
+                .await
+        },
+        |target: level_5::Target| async move {
+            eyre::Result::<Check>::Ok(
+                match level_5::Target::typed_player_answer()? {
+                    None => Check::Pending(Pending::NoSubmission),
+                    Some(secret) => {
+                        if target.check_rpc(rpc, hacker, Some(&secret)).await? {
+                            Check::Complete
+                        } else {
+                            Check::Pending(Pending::Rejected)
+                        }
+                    }
+                },
+            )
+        },
+        hack5_guardian_escrow::attack,
+        answer_hint
+    );
+
+    println!(
+        "{GREEN}{BOLD}All 5 Ackee levels solved ({solved}/5). Legends only.{RESET}"
+    );
+    Ok(())
+}
+
+/// The Sui levels on the persistent localnet, played in board order
+/// with the same outcome semantics as the other tracks. Each level needs
+/// an entry on the Sui board; run `devenv up` or
+/// `cargo run -p ctf --features sui --bin deploy_levels -- sui` first.
+#[cfg(feature = "sui")]
+#[allow(unused_assignments, reason = "the last level never reads the counter")]
+async fn sui_track() -> eyre::Result<()> {
+    use attack::sui::{lets_ctf, mysten_ctf};
+    use ctf::sui::deploy;
+    use eyre::WrapErr as _;
+
+    let url = deploy::rpc_url()?;
+    let (localnet, roles) = deploy::attach_with_roles(&url).await?;
+    let board = deploy::load_board(std::path::Path::new("ctfs.json"))
+        .wrap_err("cannot load the Sui board")?;
+    let offender = &roles.offender;
+    let mut solved = 0usize;
+
+    macro_rules! play {
+        ($label:literal, $entry:expr, $t:ident, $check:expr, $attack:expr) => {{
+            let outcome = match $entry {
+                None => Outcome::Uncheckable(
+                    "not deployed; run devenv up or deploy_levels -- sui"
+                        .into(),
+                ),
+                Some(target) => {
+                    let target = target.clone();
+                    match ({
+                        let $t = &target;
+                        $check
+                    })
+                    .await
+                    {
+                        Err(error) => {
+                            Outcome::Uncheckable(format!("{error:#}"))
+                        }
+                        Ok(true) => Outcome::AlreadySolved,
+                        Ok(false) => {
+                            match $attack(&target, offender, &localnet).await {
+                                Err(error) => {
+                                    Outcome::Failed(format!("{error:#}"))
+                                }
+                                Ok(()) => match ({
+                                    let $t = &target;
+                                    $check
+                                })
+                                .await
+                                {
+                                    Err(error) => Outcome::Uncheckable(
+                                        format!("{error:#}"),
+                                    ),
+                                    Ok(true) => Outcome::NewlySolved,
+                                    Ok(false) => Outcome::Unsolved,
+                                },
+                            }
+                        }
+                    }
+                }
+            };
+            let (lines, counted, go_on) =
+                track_status(&outcome, $label, None, solved, 4);
+            for line in &lines {
+                println!("{line}");
+            }
+            if counted {
+                solved += 1;
+            }
+            if !go_on {
+                return Ok(());
+            }
+        }};
+    }
+
+    play!(
+        "lets-ctf check_in",
+        board.lets_ctf_check_in.as_ref(),
+        target,
+        ctf::sui::lets_ctf::check_in::check(target, &localnet),
+        lets_ctf::hack_check_in::attack
+    );
+    play!(
+        "mysten-ctf lootboxes",
+        board.mysten_lootboxes.as_ref(),
+        target,
+        ctf::sui::mysten_ctf::lootboxes::check(target, &roles, &localnet),
+        mysten_ctf::hack_lootboxes::attack
+    );
+    play!(
+        "mysten-ctf sabotage_arena",
+        board.mysten_sabotage_arena.as_ref(),
+        target,
+        ctf::sui::mysten_ctf::sabotage_arena::check(target, &localnet),
+        mysten_ctf::hack_sabotage_arena::attack
+    );
+    play!(
+        "mysten-ctf moving_window",
+        board.mysten_moving_window.as_ref(),
+        target,
+        ctf::sui::mysten_ctf::moving_window::check(target, &roles, &localnet),
+        mysten_ctf::hack_moving_window::attack
+    );
     Ok(())
 }
 
@@ -450,9 +849,7 @@ async fn ethereum_track() -> eyre::Result<()> {
     let roles = Roles::new(&url)?;
     if let Err(error) = roles.provider().get_block_number().await {
         eprintln!("{RED}Cannot reach your practice chain at {url}.{RESET}");
-        eprintln!(
-            "Start it with: anvil --state state.json --code-size-limit 50000"
-        );
+        eprintln!("Start it with: devenv up");
         eprintln!(
             "No saved deployment yet? Run: cargo run -p ctf --bin deploy_levels"
         );
@@ -550,6 +947,98 @@ mod tests {
         time::Duration,
     };
 
+    #[test]
+    fn a_rejected_answer_is_named_and_gets_no_submit_hint() {
+        let (lines, counted, go_on) = track_status(
+            &Outcome::Rejected,
+            "Ackee 1",
+            Some("call submit_answer!"),
+            0,
+            5,
+        );
+        let text = lines.join("\n");
+        assert!(text.contains("the submitted answer was rejected"), "{text}");
+        assert!(!text.contains("submit_answer"), "{text}");
+        assert!(
+            lines
+                .iter()
+                .any(|line| line.contains("Next up:")
+                    && line.contains("Ackee 1")),
+            "{text}"
+        );
+        assert!(!counted && !go_on);
+    }
+
+    #[test]
+    fn an_accepted_answer_with_unmet_objective_says_so() {
+        let (lines, counted, go_on) =
+            track_status(&Outcome::Objective, "Ackee 2", None, 1, 5);
+        let text = lines.join("\n");
+        assert!(text.contains("answer accepted"), "{text}");
+        assert!(text.contains("Progress: 1/5 solved"), "{text}");
+        assert!(!counted && !go_on);
+    }
+
+    #[test]
+    fn a_missing_answer_keeps_the_submit_hint() {
+        let (lines, counted, go_on) = track_status(
+            &Outcome::Unsolved,
+            "Ackee 1",
+            Some("call submit_answer!"),
+            0,
+            5,
+        );
+        let text = lines.join("\n");
+        assert!(
+            text.contains("not solved yet") && text.contains("submit_answer!"),
+            "{text}"
+        );
+        assert!(!counted && !go_on);
+    }
+
+    #[test]
+    fn solved_levels_count_and_let_the_run_continue() {
+        let (_, counted, go_on) =
+            track_status(&Outcome::AlreadySolved, "Ackee 1", None, 0, 5);
+        assert!(counted && go_on);
+        let (lines, counted, go_on) =
+            track_status(&Outcome::NewlySolved, "Ackee 1", None, 0, 5);
+        assert!(lines.join("\n").contains("CONGRATULATIONS"));
+        assert!(counted && go_on);
+    }
+
+    #[test]
+    fn an_uncheckable_level_is_blocked_not_skipped() {
+        let (lines, counted, go_on) = track_status(
+            &Outcome::Uncheckable("rpc down".into()),
+            "Ackee 2",
+            None,
+            1,
+            5,
+        );
+        let text = lines.join("\n");
+        assert!(
+            text.contains("cannot check: rpc down")
+                && lines.iter().any(|line| line.contains("Blocked at:")
+                    && line.contains("Ackee 2")),
+            "{text}"
+        );
+        assert!(!counted && !go_on);
+    }
+
+    #[test]
+    fn failure_text_keeps_every_error_line() {
+        let text = failure_text(
+            "simulation failed: custom program error: 0x0: 2 log messages:\nlog one\nlog two",
+        );
+        assert_eq!(
+            text,
+            "simulation failed: custom program error: 0x0: 2 log messages:\nlog one\nlog two"
+        );
+        assert_eq!(failure_text(""), "unknown error");
+        assert_eq!(failure_text("single line\n"), "single line");
+    }
+
     struct OwnedAnvil {
         child: Child,
         port: u16,
@@ -590,6 +1079,32 @@ mod tests {
             self.child.wait()?;
             Ok(())
         }
+    }
+
+    #[test]
+    fn track_arg_is_required_and_validated() {
+        use clap::Parser as _;
+        let parsed = Args::try_parse_from(["attack", "--track", "ethereum"])
+            .expect("ethereum parses");
+        assert!(matches!(parsed.track, Track::Ethereum));
+        let parsed = Args::try_parse_from(["attack", "--track", "solana"])
+            .expect("solana parses");
+        assert!(matches!(parsed.track, Track::Solana));
+        #[cfg(feature = "sui")]
+        assert!(matches!(
+            Args::try_parse_from(["attack", "--track", "sui"])
+                .expect("sui parses")
+                .track,
+            Track::Sui
+        ));
+        assert!(
+            Args::try_parse_from(["attack"]).is_err(),
+            "the track must be stated explicitly"
+        );
+        assert!(
+            Args::try_parse_from(["attack", "--track", "cardano"]).is_err(),
+            "unknown tracks are rejected"
+        );
     }
 
     #[test]

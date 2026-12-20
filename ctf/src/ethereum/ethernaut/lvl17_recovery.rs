@@ -85,9 +85,6 @@ impl Level for Target {
         let provider = roles.provider();
         let lost = lost_token_address(self.address);
 
-        println!(
-            "Checking that you found the token and took all ether from it..."
-        );
         let balance = provider.get_balance(lost).await?;
         Ok(balance.is_zero())
     }
