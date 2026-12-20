@@ -9,7 +9,10 @@ pub mod uniswap;
 pub use level::*;
 pub use roles::*;
 
-use std::{io::ErrorKind, path::Path};
+use std::{
+    io::ErrorKind,
+    path::{Path, PathBuf},
+};
 
 use alloy::primitives::U256;
 use eyre::WrapErr as _;
@@ -29,12 +32,32 @@ pub struct CTFs {
 
 impl CTFs {
     pub fn from_file() -> eyre::Result<Self> {
-        // Works from the repository root (`cargo run`) and from the crate
-        // directory (`cargo test -p attack`).
-        let ctf_json = std::fs::read_to_string("ctfs.json")
-            .or_else(|_| std::fs::read_to_string("../ctfs.json"))?;
-        let ctf: CTFs = serde_json::from_str(&ctf_json)?;
-        Ok(ctf)
+        Self::load_from(&std::env::current_dir()?)
+    }
+
+    /// Load the saved board for a process working in `dir`: the board sits
+    /// either in `dir` itself (running from the repository root) or one
+    /// level up (running from the crate directory).
+    pub fn load_from(dir: &Path) -> eyre::Result<Self> {
+        let path = Self::board_path(dir).ok_or_else(|| {
+            eyre::eyre!(
+                "no ctfs.json in {} or one level up; deploy the levels first with: cargo run -p ctf --bin deploy_levels",
+                dir.display()
+            )
+        })?;
+        let ctf_json = std::fs::read_to_string(&path)
+            .wrap_err_with(|| format!("read board {}", path.display()))?;
+        serde_json::from_str(&ctf_json)
+            .wrap_err_with(|| format!("parse board {}", path.display()))
+    }
+
+    /// Where the saved board for a process working in `dir` lives, if any.
+    /// Only `dir` and its parent are looked at.
+    pub fn board_path(dir: &Path) -> Option<PathBuf> {
+        [dir.to_path_buf(), dir.join("..")]
+            .into_iter()
+            .map(|candidate| candidate.join("ctfs.json"))
+            .find(|candidate| candidate.is_file())
     }
 
     /// Replace the Ethereum deployment in the shared board, keeping other

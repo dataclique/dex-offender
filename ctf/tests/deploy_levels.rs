@@ -81,6 +81,15 @@ async fn deployment_lands_on_the_node_it_is_pointed_at() -> eyre::Result<()> {
     );
 
     drop(anvil);
+
+    // The deployed board loads from the repository root and from the
+    // crate directory, the two places the runner and the tests run from.
+    let from_root = ctf::CTFs::load_from(&scratch)?;
+    std::fs::create_dir(scratch.join("ctf"))?;
+    let from_crate = ctf::CTFs::load_from(&scratch.join("ctf"))?;
+    assert_eq!(from_root, from_crate, "both directories load one board");
+    assert_eq!(from_root.ethereum.ethernaut.level01.address, address);
+
     std::fs::remove_dir_all(&scratch)?;
     Ok(())
 }
