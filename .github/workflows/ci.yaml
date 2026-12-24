@@ -93,12 +93,11 @@ jobs:
         run: nix --accept-flake-config develop --impure -c cargo clippy --workspace --all-targets --locked -- -D warnings
 
       - name: Unit tests and CPI client interfaces
-        # attack's full Ethernaut run replays the player's node and belongs to
-        # the owner's machine, not CI; everything else is offline.
+        # Everything here is offline.
         shell: bash
         run: |
           nix --accept-flake-config develop --impure -c cargo test --workspace --exclude attack --locked --lib --test interface
-          nix --accept-flake-config develop --impure -c cargo test -p attack --locked --lib -- --skip ethereum::ethernaut::tests::attack
+          nix --accept-flake-config develop --impure -c cargo test -p attack --locked --lib
           nix --accept-flake-config develop --impure -c cargo test -p ctf --features sui --locked --bin deploy_levels
           nix --accept-flake-config develop --impure -c cargo test -p ctf --locked \
             --test paradigm_2021 --test paradigm_2022 --test deploy_levels --test hana \
