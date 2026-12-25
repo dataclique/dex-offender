@@ -48,6 +48,12 @@ pub struct Target {
     pub token: Address,
     /// Holds the 45 ETH bounty until the player rescues the NFTs.
     pub recovery: Address,
+    /// The WETH token and the Uniswap V2 factory of the pair that trades it
+    /// against the reward token. Absent from older boards.
+    #[serde(default)]
+    pub weth: Address,
+    #[serde(default)]
+    pub uniswap_factory: Address,
 }
 
 #[async_trait]
@@ -58,11 +64,13 @@ impl Level for Target {
 
     fn from_file() -> eyre::Result<Self> {
         let ctfs = crate::CTFs::from_file()?;
-        let dvd = &ctfs.ethereum.damn_vulnerable_defi.free_rider;
-        Ok(Target {
-            address: dvd.address,
-            token: dvd.token,
-            recovery: dvd.recovery,
+        let board = &ctfs.ethereum.damn_vulnerable_defi.free_rider;
+        Ok(Self {
+            address: board.address,
+            token: board.token,
+            recovery: board.recovery,
+            weth: board.weth,
+            uniswap_factory: board.uniswap_factory,
         })
     }
 
@@ -162,6 +170,8 @@ impl Level for Target {
             address: marketplace_addr,
             token: *token.address(),
             recovery: recovery_addr,
+            weth: *weth.address(),
+            uniswap_factory: factory_address,
         })
     }
 
