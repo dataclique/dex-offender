@@ -406,6 +406,7 @@ impl SuiLocalnet {
                 dir.display()
             ));
         }
+        std::fs::create_dir_all(dir.parent().unwrap_or(&dir))?;
         std::fs::create_dir(&dir)?;
         let cleanup_dir = || {
             let _ = std::fs::remove_dir_all(&dir);
