@@ -51,12 +51,12 @@ const WETH_DISTRIBUTION_JSON: &str = include_str!(
 
 /// One distribution entry: beneficiary address and claimable amount.
 #[derive(Debug, serde::Deserialize)]
-struct Reward {
+pub struct Reward {
     address: Address,
     amount: U256,
 }
 
-fn load_rewards(json: &str) -> eyre::Result<Vec<B256>> {
+pub fn load_rewards(json: &str) -> eyre::Result<Vec<B256>> {
     let rewards: Vec<Reward> = serde_json::from_str(json)?;
     eyre::ensure!(rewards.len() == 1000, "distribution must have 1000 entries");
     // The distributor hashes abi.encodePacked(beneficiary, amount): the
@@ -107,7 +107,7 @@ fn merkle_root(data: &[B256]) -> eyre::Result<B256> {
 }
 
 /// Murky's proof for `node`: the sibling hash at each level.
-fn merkle_proof(data: &[B256], node: usize) -> eyre::Result<Vec<B256>> {
+pub fn merkle_proof(data: &[B256], node: usize) -> eyre::Result<Vec<B256>> {
     eyre::ensure!(data.len() > 1, "murky refuses single-leaf proofs");
     let mut level = data.to_vec();
     let mut node = node;
@@ -151,50 +151,68 @@ struct AliceClaim {
     calldata: Vec<u8>,
 }
 
+/// Submit a transaction as `from` on the owned Anvil, without a key:
+/// the account is impersonated for the duration and given gas money.
+/// Harness mechanics for accounts no player controls; it is also how a
+/// player on their own chain acts as any address.
+pub async fn send_as(
+    roles: &Roles,
+    from: Address,
+    to: Address,
+    input: Vec<u8>,
+    what: &str,
+) -> eyre::Result<()> {
+    let client = roles.provider().client();
+    client.request::<_, ()>("anvil_impersonateAccount", (from,)).await?;
+
+    client
+        .request::<_, ()>(
+            "anvil_setBalance",
+            (from, U256::from(1_000_000_000_000_000_000u64)),
+        )
+        .await?;
+
+    let pending = client
+        .request::<_, alloy::primitives::TxHash>(
+            "eth_sendTransaction",
+            (TransactionRequest::default()
+                .with_from(from)
+                .with_to(to)
+                .with_input(alloy::primitives::Bytes::from(input)),),
+        )
+        .await;
+
+    client.request::<_, ()>("anvil_stopImpersonatingAccount", (from,)).await?;
+
+    let hash = pending?;
+
+    for _ in 0..100 {
+        if let Some(receipt) =
+            roles.provider().get_transaction_receipt(hash).await?
+        {
+            eyre::ensure!(receipt.status(), "{what} transaction reverted");
+            return Ok(());
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+
+    eyre::bail!("{what} transaction never mined")
+}
+
 /// Impersonate Alice on the owned Anvil and submit her claim transaction.
 async fn impersonated_send(
     roles: &Roles,
     claim: &AliceClaim,
     distributor: Address,
 ) -> eyre::Result<()> {
-    let client = roles.provider().client();
-    client.request::<_, ()>("anvil_impersonateAccount", (claim.alice,)).await?;
-    // Impersonated senders need gas for the claim transaction; funding it
-    // is harness mechanics, not challenge state.
-    client
-        .request::<_, ()>(
-            "anvil_setBalance",
-            (claim.alice, U256::from(1_000_000_000_000_000_000u64)),
-        )
-        .await?;
-    let pending = client
-        .request::<_, alloy::primitives::TxHash>(
-            "eth_sendTransaction",
-            (TransactionRequest::default()
-                .with_from(claim.alice)
-                .with_to(distributor)
-                .with_input(alloy::primitives::Bytes::from(
-                    claim.calldata.clone(),
-                )),),
-        )
-        .await;
-    client
-        .request::<_, ()>("anvil_stopImpersonatingAccount", (claim.alice,))
-        .await?;
-    let hash = pending?;
-    for _ in 0..100 {
-        if let Some(receipt) =
-            roles.provider().get_transaction_receipt(hash).await?
-        {
-            eyre::ensure!(
-                receipt.status(),
-                "Alice's claim transaction reverted"
-            );
-            return Ok(());
-        }
-        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
-    }
-    eyre::bail!("Alice's claim transaction never mined")
+    send_as(
+        roles,
+        claim.alice,
+        distributor,
+        claim.calldata.clone(),
+        "Alice's claim",
+    )
+    .await
 }
 
 #[async_trait]
