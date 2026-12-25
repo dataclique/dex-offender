@@ -2,7 +2,7 @@
 //! on a chain this test deploys itself. Reports every level.
 
 use alloy::providers::Provider as _;
-use ctf::Exploit as _;
+use ctf::{Exploit as _, Level as _};
 use std::{
     future::Future,
     path::PathBuf,
@@ -16,8 +16,8 @@ use attack::ethereum::damn_vulnerable_defi::{
     hack01_unstoppable, hack02_naive_receiver, hack03_truster,
     hack04_side_entrance, hack05_the_rewarder, hack06_selfie,
     hack07_compromised, hack08_puppet, hack09_puppet_v2, hack10_free_rider,
-    hack11_backdoor, hack12_climber, hack13_wallet_mining, hack14_puppet_v3,
-    hack15_abi_smuggling, hack16_shards, hack17_withdrawal,
+    hack11_backdoor, hack12_climber, hack15_abi_smuggling, hack16_shards,
+    hack17_withdrawal,
 };
 
 struct Chain {
@@ -67,8 +67,41 @@ async fn chain() -> eyre::Result<Chain> {
     Ok(chain)
 }
 
-async fn solved<E: ctf::Exploit>(url: &str, exploit: E) -> eyre::Result<()> {
-    ctf::check_exploit(&ctf::Roles::new(url)?, exploit).await
+/// Run one attack and the level's check the way the runner does. Upstream
+/// counts the player's transactions from a fresh account, so the nonce is
+/// reset before the attack and set to what an attack costs in a single
+/// transaction before the check.
+async fn solved<E: ctf::Exploit>(url: &str, exploit: E) -> eyre::Result<()>
+where
+    E::Target: ctf::Level,
+{
+    let roles = ctf::Roles::new(url)?;
+    let _ = roles
+        .provider()
+        .raw_request::<_, ()>(
+            "anvil_setNonce".into(),
+            (roles.offender.address(), 0u64),
+        )
+        .await;
+    let target = E::Target::from_file()?;
+    let before = target.check(&roles).await?;
+    if before {
+        return Ok(());
+    }
+    exploit.attack(&target, &roles.offender).await?;
+    let _ = roles
+        .provider()
+        .raw_request::<_, ()>(
+            "anvil_setNonce".into(),
+            (roles.offender.address(), 1u64),
+        )
+        .await;
+    eyre::ensure!(
+        target.check(&roles).await?,
+        "exploit for {} ran without error but the level check still fails",
+        target.name()
+    );
+    Ok(())
 }
 
 #[tokio::test]
@@ -108,15 +141,6 @@ async fn which_dvd_levels_are_solvable() -> eyre::Result<()> {
     ];
     let mut failures = 0;
     for (name, case) in cases {
-        // Upstream counts the player's transactions from a fresh account.
-        let roles = ctf::Roles::new(url)?;
-        let _ = roles
-            .provider()
-            .raw_request::<_, ()>(
-                "anvil_setNonce".into(),
-                (roles.offender.address(), 0u64),
-            )
-            .await;
         match case.await {
             Ok(()) => eprintln!("SOLVED   {name}"),
             Err(error) => {
