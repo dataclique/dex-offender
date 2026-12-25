@@ -146,6 +146,6 @@ async fn which_ethernaut_levels_are_solvable() -> eyre::Result<()> {
         }
     }
     drop(practice);
-    eprintln!("levels not solved by the current attacks: {failures}/28");
+    eprintln!("levels not solved by the current attacks: {failures}/30");
     Ok(())
 }
