@@ -53,10 +53,6 @@ impl std::fmt::Display for GenesisTemplateError {
 
 impl std::error::Error for GenesisTemplateError {}
 
-fn port_free(port: u16) -> bool {
-    std::net::TcpStream::connect(("127.0.0.1", port)).is_err()
-}
-
 /// Derive a Sui address from an ed25519 signing key:
 /// `blake2b256(0x00 ‖ pubkey)` — the documented Ed25519 derivation
 /// (scheme flag 0x00). Returns a typed error; correctness is exercised
@@ -400,12 +396,6 @@ impl SuiLocalnet {
     /// localnet, wait for RPC readiness, and confirm every role balance
     /// is positive via gRPC.
     pub async fn start_with_roles() -> eyre::Result<(Self, SuiRoles)> {
-        for port in [9000, 9123] {
-            if !port_free(port) {
-                return Err(eyre::eyre!("port {port} already in use"));
-            }
-        }
-
         let dir = scratch_path()?;
         // Exclusive ownership: the scratch must not exist at all — a
         // pre-existing path (even empty, even a symlink) is not ours to
@@ -500,8 +490,22 @@ impl SuiLocalnet {
 
         // The node's output goes to a file so a failed start can say why.
         let node_log = dir.join("node.log");
+        // A port of this node's own, so a practice localnet keeps serving on
+        // the default one while a test network runs beside it.
+        let reservation = std::net::TcpListener::bind(("127.0.0.1", 0))?;
+        let rpc_port = reservation.local_addr()?.port();
+        drop(reservation);
+        let rpc_url = format!("http://127.0.0.1:{rpc_port}");
+        let rpc_port = rpc_port.to_string();
+
         let mut child = sui_command()
-            .args(["start", "--network.config", scratch.as_str()])
+            .args([
+                "start",
+                "--network.config",
+                scratch.as_str(),
+                "--fullnode-rpc-port",
+                rpc_port.as_str(),
+            ])
             .stdout(Stdio::null())
             .stderr(Stdio::from(std::fs::File::create(&node_log)?))
             .spawn()?;
@@ -520,7 +524,7 @@ impl SuiLocalnet {
         let client = loop {
             if let Some(status) = child.try_wait()? {
                 let reason = format!(
-                    "localnet exited during startup with {status} at {LOCALNET_RPC_URL}:\n{}",
+                    "localnet exited during startup with {status} at {rpc_url}:\n{}",
                     why()
                 );
                 // confirmed termination; the scratch is ours to remove
@@ -529,7 +533,7 @@ impl SuiLocalnet {
             }
             if Instant::now() > deadline {
                 let reason = format!(
-                    "localnet rpc at {LOCALNET_RPC_URL} never became ready:\n{}",
+                    "localnet rpc at {rpc_url} never became ready:\n{}",
                     why()
                 );
                 // confirmed termination FIRST; scratch survives a failed stop
@@ -540,7 +544,7 @@ impl SuiLocalnet {
                 stop?;
                 return Err(eyre::eyre!("{reason}"));
             }
-            if let Ok(client) = sui_rpc::Client::new(LOCALNET_RPC_URL) {
+            if let Ok(client) = sui_rpc::Client::new(rpc_url.as_str()) {
                 let mut ledger = client.clone().ledger_client();
                 if ledger
                     .get_checkpoint(
