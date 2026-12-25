@@ -5,7 +5,7 @@
 //! https://github.com/ethernaut/blob/d05643a/contracts/src/levels/Switch.sol
 
 use alloy::{
-    primitives::{Bytes, FixedBytes, keccak256},
+    primitives::{Bytes, keccak256},
     providers::Provider,
     rpc::types::TransactionRequest,
 };
