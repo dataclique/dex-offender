@@ -38,6 +38,12 @@ pub struct Target {
     pub token: Address,
     /// The designated recovery account.
     pub recovery: Address,
+    /// The WETH token the pool takes collateral in, and the router that
+    /// trades it against the reward token. Absent from older boards.
+    #[serde(default)]
+    pub weth: Address,
+    #[serde(default)]
+    pub router: Address,
 }
 
 #[async_trait]
@@ -125,6 +131,8 @@ impl Level for Target {
             address: *pool.address(),
             token: *token.address(),
             recovery: super::recovery_account(),
+            weth: *weth.address(),
+            router: router_address,
         })
     }
 
