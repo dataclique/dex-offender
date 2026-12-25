@@ -52,8 +52,8 @@ const WETH_DISTRIBUTION_JSON: &str = include_str!(
 /// One distribution entry: beneficiary address and claimable amount.
 #[derive(Debug, serde::Deserialize)]
 pub struct Reward {
-    address: Address,
-    amount: U256,
+    pub address: Address,
+    pub amount: U256,
 }
 
 pub fn load_rewards(json: &str) -> eyre::Result<Vec<B256>> {
