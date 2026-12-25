@@ -799,6 +799,9 @@ async fn sui_track() -> eyre::Result<()> {
                                     Outcome::Failed(format!("{error:#}"))
                                 }
                                 Ok(()) => match ({
+                                    // The localnet serves reads from its latest checkpoint,
+                                    // so the effects of an attack take a moment to show up.
+                                    tokio::time::sleep(std::time::Duration::from_secs(3)).await;
                                     let $t = &target;
                                     $check
                                 })
