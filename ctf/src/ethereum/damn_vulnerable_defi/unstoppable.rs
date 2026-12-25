@@ -16,10 +16,19 @@ sol!(
     DamnValuableToken,
     "../lib/damn-vulnerable-defi/out/DamnValuableToken.sol/DamnValuableToken.json"
 );
+sol!(
+    #[sol(rpc)]
+    UnstoppableMonitor,
+    "../lib/damn-vulnerable-defi/out/UnstoppableMonitor.sol/UnstoppableMonitor.json"
+);
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Target {
     pub address: Address,
+    /// The monitor that owns the vault and pauses it once a flash loan
+    /// fails. Absent from boards saved before the monitor was deployed.
+    #[serde(default)]
+    pub monitor: Address,
 }
 
 #[async_trait]
@@ -30,8 +39,8 @@ impl Level for Target {
 
     fn from_file() -> eyre::Result<Self> {
         let ctfs = crate::CTFs::from_file()?;
-        let address = ctfs.ethereum.damn_vulnerable_defi.unstoppable.address;
-        Ok(Target { address })
+        let unst = ctfs.ethereum.damn_vulnerable_defi.unstoppable;
+        Ok(Self { address: unst.address, monitor: unst.monitor })
     }
 
     async fn set_up(roles: &Roles) -> eyre::Result<Self> {
@@ -76,15 +85,35 @@ impl Level for Target {
             .watch()
             .await?;
 
-        Ok(Target { address: *vault.address() })
+        // The monitor owns the vault, like upstream: it pauses the vault
+        // and hands ownership back once a flash loan stops working.
+        let monitor =
+            UnstoppableMonitor::deploy(provider, *vault.address()).await?;
+        vault
+            .transferOwnership(*monitor.address())
+            .from(deployer.address())
+            .send()
+            .await?
+            .watch()
+            .await?;
+
+        Ok(Target { address: *vault.address(), monitor: *monitor.address() })
     }
 
     async fn check(&self, roles: &Roles) -> eyre::Result<bool> {
         let provider = roles.provider();
         let vault = UnstoppableVault::new(self.address, provider.clone());
 
-        // Upstream: the monitor pauses the vault and returns ownership to
-        // the deployer once the invariant breaks.
+        // Upstream: the deployer has the monitor try a flash loan; when it
+        // fails, the monitor pauses the vault and returns ownership.
+        UnstoppableMonitor::new(self.monitor, provider.clone())
+            .checkFlashLoan(to_ether(100))
+            .from(roles.deployer.address())
+            .send()
+            .await?
+            .watch()
+            .await?;
+
         let paused = vault.paused().call().await?;
         let owner = vault.owner().call().await?;
         Ok(paused && owner == roles.deployer.address())
