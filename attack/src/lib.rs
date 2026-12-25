@@ -1,3 +1,4 @@
+pub mod clanker;
 pub mod ethereum;
 pub mod hints;
 pub mod solana;

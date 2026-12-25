@@ -17,7 +17,7 @@
 //! (HINTS are the upstream's progressive spoilers — open only if you
 //! want them.)
 
-use ctf::solana::bootcamp::level_1::*;
+use ctf::solana::ackee::level_1::*;
 use solana_sdk::{
     instruction::{AccountMeta, Instruction},
     message::Message,

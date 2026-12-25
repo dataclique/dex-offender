@@ -78,6 +78,8 @@ async fn solved<E: ctf::Exploit>(url: &str, exploit: E) -> eyre::Result<()> {
 async fn which_ethernaut_levels_are_solvable() -> eyre::Result<()> {
     let practice = practice().await?;
     let url = practice.url.as_str();
+    // Attacks build their own roles through the runner's override.
+    unsafe { std::env::set_var("ATTACK_RPC_URL", url) };
     let cases: Vec<(
         &str,
         Pin<Box<dyn Future<Output = eyre::Result<()>> + Send>>,
