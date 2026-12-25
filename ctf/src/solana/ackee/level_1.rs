@@ -7,7 +7,7 @@ use solana_rpc_client::nonblocking::rpc_client::RpcClient;
 use solana_sdk::pubkey::Pubkey;
 use std::sync::Arc;
 
-use super::answers::{Check, Pending};
+use super::answers::{Check, Pending, rejection};
 use solana_sdk::hash::hashv;
 
 pub const PROGRAM_ID: &str = "7u6UPvrh9stwx6ApoYPyvn62ScvQtUc3fJgMQXKvbViK";
@@ -81,7 +81,10 @@ impl Target {
         match answer {
             None => Check::Pending(Pending::NoSubmission),
             Some(answer) if !matches_in_either_order(answer, commitment) => {
-                Check::Pending(Pending::Rejected)
+                Check::Pending(Pending::Rejected(rejection(
+                    &answer.concat(),
+                    "the two answers, in either order, do not hash to the secrets' published commitment",
+                )))
             }
             Some(_) => Check::Complete,
         }
@@ -116,7 +119,7 @@ impl Target {
 
 #[cfg(test)]
 mod answer_tests {
-    use super::{Check, PROGRAM_ID, Pending, Target};
+    use super::{Check, PROGRAM_ID, Pending, Target, rejection};
     use solana_rpc_client::nonblocking::rpc_client::{Mocks, RpcClient};
     use solana_rpc_client_api::request::RpcRequest;
 
@@ -149,7 +152,10 @@ mod answer_tests {
         );
         assert_eq!(
             target.check_answer(Some(&["wrong".into(), "pair".into()])),
-            Check::Pending(Pending::Rejected)
+            Check::Pending(Pending::Rejected(rejection(
+                &"wrongpair".to_owned(),
+                "the two answers, in either order, do not hash to the secrets' published commitment",
+            )))
         );
     }
 
@@ -174,7 +180,10 @@ mod answer_tests {
                 Some(&["wrong".into(), "pair".into()]),
                 &commitment
             ),
-            Check::Pending(Pending::Rejected)
+            Check::Pending(Pending::Rejected(rejection(
+                &"wrongpair".to_owned(),
+                "the two answers, in either order, do not hash to the secrets' published commitment",
+            )))
         );
         assert_eq!(
             target.check_answer_against(Some(&pair), &commitment),

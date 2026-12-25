@@ -32,8 +32,9 @@ enum Outcome {
     AlreadySolved,
     NewlySolved,
     Unsolved,
-    /// An answer is on file and the level's verifier rejects it.
-    Rejected,
+    /// An answer is on file and the level's verifier rejects it; the
+    /// string says why, without revealing the answer.
+    Rejected(String),
     /// The answer is accepted; the chain state is not there yet.
     Objective,
     Uncheckable(String),
@@ -397,9 +398,9 @@ fn track_status(
             }
             (lines, counted, go_on)
         }
-        Outcome::Rejected => stop(format!(
-            "{YELLOW}✗ {label} - the submitted answer was rejected{RESET}"
-        )),
+        Outcome::Rejected(reason) => {
+            stop(format!("{YELLOW}✗ {label} - {reason}{RESET}"))
+        }
         Outcome::Objective => stop(format!(
             "{YELLOW}✗ {label} - answer accepted; the on-chain objective is not met yet{RESET}"
         )),
@@ -483,10 +484,8 @@ async fn play_level<E: Exploit>(
             println!("{BOLD}Progress: {solved}/{TOTAL} solved{RESET}");
             false
         }
-        Outcome::Rejected => {
-            println!(
-                "{YELLOW}✗ {label} — the submitted answer was rejected{RESET}"
-            );
+        Outcome::Rejected(reason) => {
+            println!("{YELLOW}✗ {label} — {reason}{RESET}");
             println!("\n{BOLD}Next up:{RESET} {label}");
             println!("{BOLD}Progress: {solved}/{TOTAL} solved{RESET}");
             false
@@ -557,8 +556,8 @@ async fn solana_track() -> eyre::Result<()> {
         hack4_vesting, hack5_guardian_escrow,
     };
     use ctf::solana::ackee::{
-        self, AnswerLevel as _, Check, Pending, level_1, level_2, level_3,
-        level_4, level_5,
+        self, AnswerLevel as _, Check, Pending, answers::rejection, level_1,
+        level_2, level_3, level_4, level_5,
     };
     use ctf::solana::{SolActor, rpc};
     use eyre::WrapErr as _;
@@ -597,9 +596,9 @@ async fn solana_track() -> eyre::Result<()> {
                                     Outcome::Uncheckable(format!("{error:#}"))
                                 }
                                 Ok(Check::Complete) => Outcome::NewlySolved,
-                                Ok(Check::Pending(Pending::Rejected)) => {
-                                    Outcome::Rejected
-                                }
+                                Ok(Check::Pending(Pending::Rejected(
+                                    reason,
+                                ))) => Outcome::Rejected(reason),
                                 Ok(Check::Pending(Pending::Objective)) => {
                                     Outcome::Objective
                                 }
@@ -675,10 +674,16 @@ async fn solana_track() -> eyre::Result<()> {
                 match level_3::Target::typed_player_answer()? {
                     None => Check::Pending(Pending::NoSubmission),
                     Some(secret) => {
-                        if target.check_rpc(rpc, hacker, Some(&secret)).await? {
-                            Check::Complete
-                        } else {
-                            Check::Pending(Pending::Rejected)
+                        match target.submit_secret(rpc, hacker, &secret).await {
+                            Ok(()) => Check::Complete,
+                            Err(error) => {
+                                Check::Pending(Pending::Rejected(rejection(
+                                    &secret,
+                                    &format!(
+                                        "the level's program turned it down: {error:#}"
+                                    ),
+                                )))
+                            }
                         }
                     }
                 },
@@ -696,10 +701,16 @@ async fn solana_track() -> eyre::Result<()> {
                 match level_4::Target::typed_player_answer()? {
                     None => Check::Pending(Pending::NoSubmission),
                     Some(secret) => {
-                        if target.check_rpc(rpc, hacker, Some(&secret)).await? {
-                            Check::Complete
-                        } else {
-                            Check::Pending(Pending::Rejected)
+                        match target.submit_secret(rpc, hacker, &secret).await {
+                            Ok(()) => Check::Complete,
+                            Err(error) => {
+                                Check::Pending(Pending::Rejected(rejection(
+                                    &secret,
+                                    &format!(
+                                        "the level's program turned it down: {error:#}"
+                                    ),
+                                )))
+                            }
                         }
                     }
                 },
@@ -720,10 +731,16 @@ async fn solana_track() -> eyre::Result<()> {
                 match level_5::Target::typed_player_answer()? {
                     None => Check::Pending(Pending::NoSubmission),
                     Some(secret) => {
-                        if target.check_rpc(rpc, hacker, Some(&secret)).await? {
-                            Check::Complete
-                        } else {
-                            Check::Pending(Pending::Rejected)
+                        match target.submit_secret(rpc, hacker, &secret).await {
+                            Ok(()) => Check::Complete,
+                            Err(error) => {
+                                Check::Pending(Pending::Rejected(rejection(
+                                    &secret,
+                                    &format!(
+                                        "the level's program turned it down: {error:#}"
+                                    ),
+                                )))
+                            }
                         }
                     }
                 },
@@ -950,14 +967,17 @@ mod tests {
     #[test]
     fn a_rejected_answer_is_named_and_gets_no_submit_hint() {
         let (lines, counted, go_on) = track_status(
-            &Outcome::Rejected,
+            &Outcome::Rejected(
+                "the saved answer (5 bytes) was rejected: synthetic check"
+                    .to_owned(),
+            ),
             "Ackee 1",
             Some("call submit_answer!"),
             0,
             5,
         );
         let text = lines.join("\n");
-        assert!(text.contains("the submitted answer was rejected"), "{text}");
+        assert!(text.contains("was rejected: synthetic check"), "{text}");
         assert!(!text.contains("submit_answer"), "{text}");
         assert!(
             lines

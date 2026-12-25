@@ -23,7 +23,7 @@ use solana_sdk::{
 };
 use std::sync::Arc;
 
-use super::answers::{Check, Pending};
+use super::answers::{Check, Pending, rejection};
 use solana_sdk::hash::hash;
 
 pub const PROGRAM_ID: &str = "5pFB5g5WvBcL5fkaLY5Nz9cqEAxnkRPVgc3DCTKFY7uK";
@@ -158,7 +158,10 @@ impl Target {
                 if hash(answer.as_bytes()).to_string()
                     != LEVEL_THREE_COMMITMENT =>
             {
-                Ok(Check::Pending(Pending::Rejected))
+                Ok(Check::Pending(Pending::Rejected(rejection(
+                    answer,
+                    "its sha256 does not match the secret's published commitment",
+                ))))
             }
             Some(_) => self.objective(rpc).await,
         }
@@ -202,9 +205,21 @@ mod answer_tests {
             target.check_answer(&rpc, None).await?,
             Check::Pending(Pending::NoSubmission)
         );
-        assert_eq!(
-            target.check_answer(&rpc, Some("wrong")).await?,
-            Check::Pending(Pending::Rejected)
+        let rejected = match target.check_answer(&rpc, Some("wrong")).await? {
+            Check::Pending(Pending::Rejected(reason)) => reason,
+            other => panic!("a wrong answer must be rejected, got {other:?}"),
+        };
+        assert!(
+            rejected.contains("the saved answer (5 bytes) was rejected"),
+            "the rejection must describe the submission: {rejected}"
+        );
+        assert!(
+            rejected.contains("published commitment"),
+            "the rejection must name the check that failed: {rejected}"
+        );
+        assert!(
+            !rejected.contains("wrong"),
+            "the rejection must not echo the answer: {rejected}"
         );
         Ok(())
     }
