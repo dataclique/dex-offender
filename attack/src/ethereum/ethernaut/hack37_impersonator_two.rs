@@ -56,8 +56,7 @@ fn recover_key(lock: B256, admin: B256, r: Scalar) -> Option<PrivateKeySigner> {
         let r_inv = r.invert().into_option()?;
         for k in [k, -k] {
             for d in [(s1 * k - z1) * r_inv, (s1 * k + z1) * r_inv] {
-                if let Ok(signer) =
-                    PrivateKeySigner::from_slice(d.to_bytes().as_slice())
+                if let Ok(signer) = PrivateKeySigner::from_slice(&d.to_bytes())
                     && signer.address() == OWNER
                 {
                     return Some(signer);

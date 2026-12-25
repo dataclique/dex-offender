@@ -7,8 +7,8 @@
 
 use alloy::primitives::U256;
 use async_trait::async_trait;
+use ctf::Actor;
 use ctf::ethereum::ethernaut::lvl34_bet_house::*;
-use ctf::{Actor, to_ether};
 
 alloy::sol!(
     #[sol(rpc)]
