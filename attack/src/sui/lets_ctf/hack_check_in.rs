@@ -46,13 +46,24 @@ pub async fn attack(
             vec![flag, github_id, flag_str, random],
         );
         builder.set_sender(offender.address);
+        builder.set_gas_budget(100_000_000);
+        builder.set_gas_price(1_000);
+
         let transaction = builder
             .build(&mut client)
             .await
             .map_err(|e| eyre::eyre!("build get_flag transaction: {e}"))?;
 
         match localnet.execute(offender, transaction).await {
-            Ok(_) => return Ok(()),
+            Ok(effects) => {
+                tokio::time::sleep(std::time::Duration::from_secs(4)).await;
+                let after = check_in::read(target, localnet).await?;
+                eprintln!(
+                    "CHECKIN after: {:?} str {:?}",
+                    after.ture_num, after.str_
+                );
+                return Ok(());
+            }
             // The string rotates on every success and the object version
             // moves with it; reread and retry once on a version clash.
             Err(error) => eprintln!("get_flag attempt failed: {error}"),
