@@ -163,25 +163,6 @@ impl ctf::Exploit for Exploit {
             )
             .await?;
         }
-        {
-            use alloy::providers::Provider as _;
-            let distributor = TheRewarderDistributor::new(
-                target.address,
-                roles.provider().clone(),
-            );
-            let dvt =
-                DamnValuableToken::new(target.dvt, roles.provider().clone());
-            let weth =
-                DamnValuableToken::new(target.weth, roles.provider().clone());
-            eprintln!(
-                "REWARDER left dvt {:?} weth {:?}; recovery dvt {:?} weth {:?}; distributor dvt {:?}",
-                distributor.getRemaining(target.dvt).call().await?,
-                distributor.getRemaining(target.weth).call().await?,
-                dvt.balanceOf(target.recovery).call().await?,
-                weth.balanceOf(target.recovery).call().await?,
-                dvt.balanceOf(target.address).call().await?
-            );
-        }
         Ok(())
     }
 }
