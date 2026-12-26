@@ -114,6 +114,9 @@ async fn which_dvd_levels_are_solvable() -> eyre::Result<()> {
         &str,
         Pin<Box<dyn Future<Output = eyre::Result<()>> + Send>>,
     )> = vec![
+        // First: its check wants an exact balance at the shared recovery
+        // account, which earlier levels change.
+        ("07 Compromised", Box::pin(solved(url, hack07_compromised::Exploit))),
         ("01 Unstoppable", Box::pin(solved(url, hack01_unstoppable::Exploit))),
         (
             "02 NaiveReceiver",
@@ -126,7 +129,6 @@ async fn which_dvd_levels_are_solvable() -> eyre::Result<()> {
         ),
         ("05 TheRewarder", Box::pin(solved(url, hack05_the_rewarder::Exploit))),
         ("06 Selfie", Box::pin(solved(url, hack06_selfie::Exploit))),
-        ("07 Compromised", Box::pin(solved(url, hack07_compromised::Exploit))),
         ("08 Puppet", Box::pin(solved(url, hack08_puppet::Exploit))),
         ("09 PuppetV2", Box::pin(solved(url, hack09_puppet_v2::Exploit))),
         ("10 FreeRider", Box::pin(solved(url, hack10_free_rider::Exploit))),
