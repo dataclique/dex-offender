@@ -3,10 +3,7 @@
 //! Drain the exchange's 999 ETH to the recovery account, holding no NFTs
 //! and leaving the oracle median unchanged.
 
-use alloy::{
-    network::TransactionBuilder as _, primitives::U256,
-    providers::Provider as _,
-};
+use alloy::{primitives::U256, providers::Provider as _};
 use ctf::ethereum::damn_vulnerable_defi::compromised::*;
 use ctf::{Actor, to_ether};
 
@@ -67,7 +64,6 @@ impl ctf::Exploit for Exploit {
             .await?
             .get_receipt()
             .await?;
-        use alloy::sol_types::SolEvent as _;
         let token_id = receipt
             .logs()
             .iter()
