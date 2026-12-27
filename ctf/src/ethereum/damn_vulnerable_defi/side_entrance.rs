@@ -48,7 +48,7 @@ impl Level for Target {
 
         Ok(Target {
             address: *pool.address(),
-            recovery: super::recovery_account(),
+            recovery: super::recovery_account("side_entrance"),
         })
     }
 

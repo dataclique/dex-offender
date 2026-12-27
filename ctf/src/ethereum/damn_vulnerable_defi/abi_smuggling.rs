@@ -82,7 +82,7 @@ impl Level for Target {
         Ok(Target {
             address: *vault.address(),
             token: *token.address(),
-            recovery: super::recovery_account(),
+            recovery: super::recovery_account("abi_smuggling"),
         })
     }
 

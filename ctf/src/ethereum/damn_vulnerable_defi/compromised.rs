@@ -81,7 +81,7 @@ impl Level for Target {
         Ok(Target {
             address: exchange_addr,
             oracle: oracle_addr,
-            recovery: super::recovery_account(),
+            recovery: super::recovery_account("compromised"),
         })
     }
 

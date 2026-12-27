@@ -95,7 +95,7 @@ impl Level for Target {
             address: *registry.address(),
             token: *token.address(),
             users,
-            recovery: recovery_account(),
+            recovery: recovery_account("backdoor"),
         })
     }
 

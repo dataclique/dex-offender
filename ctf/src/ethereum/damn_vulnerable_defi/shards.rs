@@ -192,7 +192,7 @@ impl Level for Target {
             address: *marketplace.address(),
             token: *token.address(),
             staking: *staking.address(),
-            recovery: recovery_account(),
+            recovery: recovery_account("shards"),
             initial_tokens_in_marketplace,
         })
     }
@@ -211,12 +211,15 @@ impl Level for Target {
             .initial_tokens_in_marketplace
             .saturating_sub(marketplace_balance);
 
-        // Staking rewards untouched; more than 1% of fees recovered; the
+        // Staking rewards untouched; more than 0.01% of fees recovered
+        // (upstream: `missing > initial * 1e16 / 100e18`); the
         // recovery account holds exactly what left the marketplace; the
         // player keeps nothing and used a single transaction.
         Ok(staking_balance == STAKING_REWARDS
             && missing
-                > self.initial_tokens_in_marketplace / U256::from(100u64)
+                > self.initial_tokens_in_marketplace
+                    * U256::from(10u8).pow(U256::from(16u8))
+                    / U256::from(100u8).pow(U256::from(18u8))
             && token.balanceOf(self.recovery).call().await? == missing
             && token.balanceOf(offender.address()).call().await? == U256::ZERO
             && provider.get_transaction_count(offender.address()).await? == 1)

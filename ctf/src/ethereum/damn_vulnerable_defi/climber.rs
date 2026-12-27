@@ -102,7 +102,7 @@ impl Level for Target {
             address: proxy_addr,
             token: *token.address(),
             timelock: timelock_addr,
-            recovery: super::recovery_account(),
+            recovery: super::recovery_account("climber"),
         })
     }
 
