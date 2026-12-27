@@ -25,12 +25,15 @@ pub mod withdrawal;
 use crate::{Level as _, Roles};
 use alloy::primitives::Address;
 
-/// The upstream `recovery` account, mapped to a fixed local address that
-/// starts with no funds (unlike the pre-funded anvil accounts). Derived
-/// deterministically; never used by the harness itself.
-pub fn recovery_account() -> Address {
+/// The upstream `recovery` account for one level, mapped to a fixed local
+/// address that starts with no funds (unlike the pre-funded anvil accounts).
+/// Derived per level: several levels check an exact balance here, and one
+/// shared account could only ever satisfy the first of them. Never used by
+/// the harness itself.
+pub fn recovery_account(level: &str) -> Address {
     Address::from_word(alloy::primitives::keccak256(
-        b"dex-offender designated recovery account",
+        format!("dex-offender designated recovery account for {level}")
+            .as_bytes(),
     ))
 }
 

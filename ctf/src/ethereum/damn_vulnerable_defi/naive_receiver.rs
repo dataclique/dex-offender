@@ -89,7 +89,7 @@ impl Level for Target {
         Ok(Target {
             address: pool_addr,
             receiver: *receiver.address(),
-            recovery: super::recovery_account(),
+            recovery: super::recovery_account("naive_receiver"),
         })
     }
 
