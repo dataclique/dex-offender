@@ -3,6 +3,8 @@
 //! Solve the challenges yourself! Level 1's shipped flow is the example
 //! of how to interact with the Solana harness.
 
+pub mod clanker;
+
 /// Submit this level's answer from inside `attack()`. The level and the
 /// answer's shape come from the scaffold's `Target` type: level 1 takes two
 /// strings, levels 2-5 take one. Write the answer as a bracketed list
