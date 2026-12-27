@@ -36,6 +36,21 @@ pub async fn clanker_run(
         &mut failures,
     );
 
+    let target = ackee::level_3::Target::from_rpc(rpc, &actors.level_3).await?;
+    super::hack3_hidden_faction::attack_with_previous_answer(&target, offender)
+        .await?;
+    {
+        use ctf::solana::ackee::AnswerLevel as _;
+        let answer = ackee::level_3::Target::typed_player_answer()?;
+        report(
+            "Ackee 3",
+            target
+                .check_rpc(rpc, offender.keypair.as_ref(), answer.as_deref())
+                .await?,
+            &mut failures,
+        );
+    }
+
     if failures > 0 {
         eyre::bail!(
             "{failures} Ackee level(s) not solved by the current attacks"
