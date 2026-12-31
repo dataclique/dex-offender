@@ -41,11 +41,6 @@ const VERIFICATION_SO: &str = concat!(
 const TOKEN_PROGRAM: &str = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA";
 const ATA_PROGRAM: &str = "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL";
 
-/// The associated token program the escrow levels call.
-fn ata_program_id() -> Pubkey {
-    ATA_PROGRAM.parse().expect("hardcoded ATA address is valid")
-}
-
 /// Canonical system program (base58 "1111…1" = all-zero bytes).
 fn system_id() -> Pubkey {
     Pubkey::new_from_array([0u8; 32])
@@ -396,20 +391,13 @@ impl Target {
         let instruction = Instruction::new_with_bytes(
             self.program_id,
             &data,
-            // `obtain_secret` takes the hacker's token account twice
-            // (as the hacker's and as the recipient's) and the associated
-            // token program, per the shipped IDL.
             vec![
-                AccountMeta::new_readonly(hacker.pubkey(), true),
+                AccountMeta::new(hacker.pubkey(), true),
                 AccountMeta::new(
                     hacker_ata(&hacker.pubkey(), &self.mint),
                     false,
                 ),
-                AccountMeta::new(
-                    hacker_ata(&hacker.pubkey(), &self.mint),
-                    false,
-                ),
-                AccountMeta::new_readonly(ata_program_id(), false),
+                AccountMeta::new(self.mint, false),
             ],
         );
         rpc::send_instructions(rpc, hacker, &[instruction], &[]).await
