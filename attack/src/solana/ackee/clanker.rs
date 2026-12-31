@@ -10,6 +10,60 @@ use solana_sdk::{
     transaction::Transaction,
 };
 
+static REVEALED: std::sync::Mutex<Vec<String>> =
+    std::sync::Mutex::new(Vec::new());
+
+/// Secrets the programs revealed to this run, in level order.
+pub fn revealed() -> &'static std::sync::Mutex<Vec<String>> {
+    &REVEALED
+}
+
+/// The secret of the level after `so`'s: each program carries the string
+/// whose hash the next level demands. Found by hashing every printable
+/// word in the binary until one matches `commitment`.
+pub fn embedded_secret(so: &str, commitment: &str) -> eyre::Result<String> {
+    let bytes = std::fs::read(so)?;
+    let target: solana_sdk::hash::Hash = commitment.parse()?;
+    let mut i = 0;
+    while i < bytes.len() {
+        if !bytes[i].is_ascii_graphic() {
+            i += 1;
+            continue;
+        }
+        let mut j = i;
+        while j < bytes.len() && bytes[j].is_ascii_graphic() && j - i < 80 {
+            j += 1;
+        }
+        for start in i..j {
+            for end in (start + 8)..=j {
+                if let Ok(word) = std::str::from_utf8(&bytes[start..end])
+                    && solana_sdk::hash::hash(word.as_bytes()) == target
+                {
+                    return Ok(word.to_owned());
+                }
+            }
+        }
+        i = j;
+    }
+    eyre::bail!("no embedded string hashes to the commitment")
+}
+
+pub const LEVEL_THREE_SO: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../lib/solana-auditors-bootcamp/Capture-the-Flag/level-3/target/deploy/level_3.so"
+);
+/// What level 4 demands of the secret it is shown.
+pub const LEVEL_FOUR_COMMITMENT: &str =
+    "2X6mirNNEJLEU9kSiH2nxLxikmhbyzVr8PWwsY1QKAYE";
+
+pub const LEVEL_FOUR_SO: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../lib/solana-auditors-bootcamp/Capture-the-Flag/level-4/target/deploy/level_4.so"
+);
+/// What level 5 demands of the secret it is shown.
+pub const LEVEL_FIVE_COMMITMENT: &str =
+    "9gok9BzW8NxNhTvFEJCaoKsnTw7eS9JQAreiWw1d3fhH";
+
 pub async fn clanker_run(
     offender: &SolActor,
     actors: &ackee::AckeeActors,
@@ -49,6 +103,73 @@ pub async fn clanker_run(
                 .await?,
             &mut failures,
         );
+    }
+
+    let target = ackee::level_4::Target::from_rpc(rpc, &actors.level_4).await?;
+    super::hack4_vesting::attack_and_reveal(&target, offender).await?;
+    {
+        use ctf::solana::ackee::AnswerLevel as _;
+        let answer = ackee::level_4::Target::typed_player_answer()?;
+        let solved = match target
+            .check_rpc(rpc, offender.keypair.as_ref(), answer.as_deref())
+            .await
+        {
+            Ok(solved) => solved,
+            Err(error) => {
+                eprintln!("ACKEE4 check error: {error:#}");
+                false
+            }
+        };
+        if !solved {
+            let answer = ackee::level_4::Target::typed_player_answer()?
+                .unwrap_or_default();
+            if let Err(error) = target
+                .submit_secret(rpc, offender.keypair.as_ref(), &answer)
+                .await
+            {
+                eprintln!("ACKEE4 submit error: {error:#}");
+            }
+        }
+        report("Ackee 4", solved, &mut failures);
+    }
+
+    let target = ackee::level_5::Target::from_rpc(
+        rpc,
+        &actors.level_5,
+        &offender.pubkey(),
+    )
+    .await?;
+    let secret = embedded_secret(LEVEL_FOUR_SO, LEVEL_FIVE_COMMITMENT)?;
+    super::hack5_guardian_escrow::attack_with_embedded_secret(
+        &target, offender, secret,
+    )
+    .await?;
+    {
+        use ctf::solana::ackee::AnswerLevel as _;
+        let answer = ackee::level_5::Target::typed_player_answer()?;
+        let solved = match target
+            .check_rpc(rpc, offender.keypair.as_ref(), answer.as_deref())
+            .await
+        {
+            Ok(solved) => solved,
+            Err(error) => {
+                eprintln!("ACKEE5 check error: {error:#}");
+                false
+            }
+        };
+        if !solved {
+            if let Err(error) = target
+                .submit_secret(
+                    rpc,
+                    offender.keypair.as_ref(),
+                    answer.as_deref().unwrap_or(""),
+                )
+                .await
+            {
+                eprintln!("ACKEE5 submit error: {error:#}");
+            }
+        }
+        report("Ackee 5", solved, &mut failures);
     }
 
     if failures > 0 {

@@ -83,6 +83,73 @@ pub async fn attack_with_previous_answer(
     let secret = level_2::Target::typed_player_answer()?.ok_or_else(|| {
         eyre::eyre!("the previous level's secret is not on file")
     })?;
-    Target::submit_answer(secret)?;
+    Target::submit_answer(secret.clone())?;
+
+    // Ask the program to show the faction secret and keep what it prints
+    // for the next level.
+    let member_ata = ata;
+    let mut show_data = discriminator("show_faction_secret").to_vec();
+    show_data.extend_from_slice(&(secret.len() as u32).to_le_bytes());
+    show_data.extend_from_slice(secret.as_bytes());
+    let show = Instruction::new_with_bytes(
+        target.program_id,
+        &show_data,
+        vec![
+            AccountMeta::new(member.pubkey(), true),
+            AccountMeta::new(target.faction, false),
+            AccountMeta::new(member_ata, false),
+            AccountMeta::new_readonly(target.mint, false),
+        ],
+    );
+    let message = Message::new(&[show], Some(&member.pubkey()));
+    let tx =
+        Transaction::new(&[member], message, rpc.get_latest_blockhash().await?);
+    let signature = rpc.send_and_confirm_transaction(&tx).await?;
+    let status: serde_json::Value = rpc
+        .send(
+            solana_rpc_client_api::request::RpcRequest::Custom {
+                method: "getTransaction",
+            },
+            serde_json::json!([signature.to_string(), { "encoding": "json" }]),
+        )
+        .await?;
+    let logs: Vec<String> = status
+        .pointer("/meta/logMessages")
+        .and_then(serde_json::Value::as_array)
+        .map(|logs| {
+            logs.iter()
+                .filter_map(serde_json::Value::as_str)
+                .map(str::to_owned)
+                .collect()
+        })
+        .unwrap_or_default();
+    let token = logs
+        .iter()
+        .flat_map(|log| log.split_whitespace())
+        .find(|word| {
+            word.len() == 64 && word.chars().all(|c| c.is_ascii_hexdigit())
+        })
+        .map(str::to_owned);
+    eprintln!("ACKEE3 show logs: {logs:?}");
+    if let Some(mint_account) = rpc
+        .get_account_with_commitment(&target.mint, rpc.commitment())
+        .await
+        .ok()
+        .and_then(|context| context.value)
+    {
+        let mint_text =
+            String::from_utf8_lossy(&mint_account.data).into_owned();
+        let runs: Vec<String> = mint_text
+            .split(|c: char| !c.is_ascii_graphic())
+            .filter(|run| {
+                run.chars().any(|c| c.is_ascii_alphabetic()) && run.len() >= 5
+            })
+            .map(str::to_owned)
+            .collect();
+        eprintln!("ACKEE3 mint runs: {runs:?}");
+    }
+    if let Some(token) = token {
+        super::clanker::revealed().lock().expect("lock").push(token);
+    }
     Ok(())
 }
